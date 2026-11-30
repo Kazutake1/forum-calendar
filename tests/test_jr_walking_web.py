@@ -1,9 +1,12 @@
 import unittest
+import hashlib
+import requests
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from event_integrity import source_rank
-from jr_walking_web import SEARCH_API, parse_jr_inazawa_walks
+from jr_walking_web import (SEARCH_API, HOME, parse_jr_inazawa_walks,
+                            discover_brochure_review, JrSearchUnavailable, NoJrCourse)
 
 
 class JrWalkingWebTests(unittest.TestCase):
@@ -94,6 +97,59 @@ class JrWalkingWebTests(unittest.TestCase):
         with patch("jr_walking_web._get", return_value=search):
             with self.assertRaisesRegex(RuntimeError, "既存JRデータ維持"):
                 parse_jr_inazawa_walks()
+
+    def test_refused_api_is_not_an_empty_search(self):
+        response = requests.Response()
+        response.status_code = 403
+        with patch("jr_walking_web._get", side_effect=requests.HTTPError(response=response)):
+            with self.assertRaises(JrSearchUnavailable):
+                parse_jr_inazawa_walks()
+
+    def test_zero_courses_is_distinct_from_malformed_response(self):
+        search = SimpleNamespace(json=lambda: {"result_list": []})
+        with patch("jr_walking_web._get", return_value=search):
+            with self.assertRaises(NoJrCourse):
+                parse_jr_inazawa_walks()
+        search = SimpleNamespace(json=lambda: {"result_list": [{}]})
+        with patch("jr_walking_web._get", return_value=search):
+            with self.assertRaisesRegex(RuntimeError, "駅名が不正"):
+                parse_jr_inazawa_walks()
+
+    def test_brochure_hash_does_not_claim_zero_courses(self):
+        url = "https://walking.jr-central.co.jp/_pdf/SW_autumn.pdf"
+        data = b"%PDF-1.7\\n" + b"x" * 120
+        home = SimpleNamespace(text='<a href="/_pdf/SW_autumn.pdf">パンフレット</a>'
+            '<a href="/_pdf/SW_autumn.pdf">パンフレットはこちら</a>'
+            '<a href="https://evil.example.com/_pdf/fake.pdf">パンフレット</a>')
+        with patch("jr_walking_web._get", side_effect=[home, SimpleNamespace(content=data)]) as get:
+            first = discover_brochure_review()
+        self.assertEqual(first["source_url"],url)
+        self.assertEqual(first["sha256"],hashlib.sha256(data).hexdigest())
+        self.assertEqual(first["status"],"review_required")
+        self.assertTrue(first["changed"])
+        self.assertEqual(get.call_args_list[0].args,(HOME,))
+        with patch("jr_walking_web._get", side_effect=[home, SimpleNamespace(content=data)]):
+            second = discover_brochure_review(first)
+        self.assertFalse(second["changed"])
+        self.assertEqual(second["status"],"review_required")
+
+    def test_ambiguous_brochures_never_select_arbitrarily(self):
+        home = SimpleNamespace(text='<a href="/_pdf/one.pdf">パンフレット</a>'
+                                     '<a href="/_pdf/two.pdf">パンフレット</a>')
+        with patch("jr_walking_web._get",return_value=home) as get:
+            with self.assertRaisesRegex(RuntimeError,"一意"):
+                discover_brochure_review()
+        self.assertEqual(get.call_count,1)
+
+    def test_detail_failure_retains_confirmed_course_without_guessing_time(self):
+        search = SimpleNamespace(json=lambda: {"result_list":[{
+            "station_name":"稲沢","open_year":"2027","open_month":"1","open_day":"15",
+            "detail_page":"/course/detail/123.html","title":"テストコース"}]})
+        with patch("jr_walking_web._get", side_effect=[search,requests.ConnectionError("offline")]):
+            events,_=parse_jr_inazawa_walks()
+        self.assertEqual(len(events),1)
+        self.assertEqual(events[0]["time"],"")
+        self.assertEqual(events[0]["verified_fields"],["date","title","hall"])
 
     def test_unexpected_api_shape_is_rejected(self):
         search = SimpleNamespace(json=lambda: {"unexpected": []})
