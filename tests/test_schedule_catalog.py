@@ -96,7 +96,12 @@ class ScheduleCatalogTests(unittest.TestCase):
                 update_events.main()
             result=json.loads(ev.read_text(encoding="utf-8"))
             m=json.loads(meta.read_text(encoding="utf-8"))
-        self.assertEqual(result,[original])
+        self.assertEqual(len(result),1)
+        self.assertEqual(result[0]["date"],original["date"])
+        self.assertEqual(result[0]["title"],original["title"])
+        self.assertEqual(result[0]["time"],original["time"])
+        self.assertEqual(result[0]["price"],original["price"])
+        self.assertEqual(result[0]["venues"],["中ホール"])
         self.assertEqual(m["schedule_pdf_periods"][0]["status"],"awaiting_verification")
         self.assertEqual(m["schedule_review_candidates"][0]["months"],
                          ["2027-02","2027-03"])

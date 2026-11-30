@@ -682,6 +682,7 @@ def main():
             notes.append(f"公式イベント案内: 安全に採用した{len(guide)}件")
         else: notes.append("公式イベント案内: 確実に統合できる構造化イベント0件")
     except Exception as e: notes.append(f"公式イベント案内取得失敗: {clean(e,180)}")
+    # 催事予定表OCRは無効です。新しい月は目視照合済みの原本だけを採用します。
     schedule_pdf_review=None
     schedule_pdf_periods=[]
     schedule_review_candidates=[]
