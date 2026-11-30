@@ -60,6 +60,67 @@ class UpdateSafetyTests(unittest.TestCase):
             written_meta = json.loads(meta.read_text(encoding="utf-8"))
         return rows, written_meta, [old_city, old_tourism, old_hall]
 
+    def _collect_jr_fixture(self, outcomes):
+        old = {"date":"2027-01-05","hall":"JR稲沢駅","venues":["JR稲沢駅"],
+               "title":"以前のJR催事","time":"09:00〜11:00","price":"",
+               "official_url":"https://walking.jr-central.co.jp/course/detail/101.html",
+               "source":"jr_walking","source_type":"event_official",
+               "source_url":"https://walking.jr-central.co.jp/course/detail/101.html",
+               "source_verified":True,"event_specific":True,
+               "verified_fields":["date","title","hall","time"]}
+        brochure = {"status":"review_required","source_url":"https://walking.jr-central.co.jp/_pdf/SW_autumn.pdf",
+                    "sha256":"a"*64,"changed":True,"reason":"原本照合待ち"}
+        with tempfile.TemporaryDirectory() as tmp:
+            events, meta = Path(tmp)/"events.json", Path(tmp)/"update-meta.json"
+            events.write_text(json.dumps([old],ensure_ascii=False),encoding="utf-8")
+            meta.write_text("{}",encoding="utf-8")
+            with (patch.object(update_events,"EVENTS_FILE",events),
+                  patch.object(update_events,"META_FILE",meta),
+                  patch("update_events.discover_page",side_effect=RuntimeError("offline")),
+                  patch("update_events.parse_event_guide",return_value=[]),
+                  patch("update_events.find_schedule_pdfs",side_effect=RuntimeError("offline")),
+                  patch("update_events.parse_city_park_events",return_value=([],0)),
+                  patch("update_events.parse_tourism_park_events",return_value=([],0)),
+                  patch("update_events.parse_jr_inazawa_walks",side_effect=outcomes),
+                  patch("update_events.discover_brochure_review",return_value=brochure) as fallback):
+                for _ in outcomes:
+                    update_events.main()
+                result = json.loads(events.read_text(encoding="utf-8"))
+                metadata = json.loads(meta.read_text(encoding="utf-8"))
+            return result, metadata, old, fallback.call_count
+
+    def test_jr_partial_results_add_without_deleting_prior_and_replay_is_safe(self):
+        new = {"date":"2027-01-17","hall":"JR稲沢駅","venues":["JR稲沢駅"],
+               "title":"新しいJR催事","time":"","price":"",
+               "official_url":"https://walking.jr-central.co.jp/course/detail/102.html",
+               "source":"jr_walking","source_type":"event_official",
+               "source_url":"https://walking.jr-central.co.jp/course/detail/102.html",
+               "source_verified":True,"event_specific":True,
+               "verified_fields":["date","title","hall"]}
+        results, meta, old, calls = self._collect_jr_fixture(
+            [([new],"https://walking.jr-central.co.jp/common/_api/course_search")]*2)
+        self.assertEqual(len(results),2)
+        self.assertIn(old["official_url"],{row["official_url"] for row in results})
+        self.assertEqual(meta["jr_walking_review"]["status"],"api_ok")
+        self.assertEqual(calls,0)
+
+    def test_jr_refusal_uses_brochure_and_preserves_existing_events(self):
+        rows, meta, old, calls = self._collect_jr_fixture(
+            [update_events.JrSearchUnavailable("HTTP 403")])
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]["official_url"],old["official_url"])
+        self.assertEqual(meta["jr_walking_review"]["status"],"review_required")
+        self.assertEqual(meta["jr_walking_review"]["sha256"],"a"*64)
+        self.assertEqual(calls,1)
+
+    def test_jr_no_match_preserves_data_and_does_not_fetch_brochure(self):
+        rows, meta, old, calls = self._collect_jr_fixture(
+            [update_events.NoJrCourse("該当なし")])
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]["official_url"],old["official_url"])
+        self.assertEqual(meta["jr_walking_review"]["status"],"no_match")
+        self.assertEqual(calls,0)
+
     def test_empty_successful_city_calendar_cannot_delete_saved_park_events(self):
         rows, meta, original = self._collect_park_fixture([], 13)
         self.assertEqual(len(rows), 3)
