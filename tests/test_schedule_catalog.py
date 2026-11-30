@@ -62,10 +62,16 @@ class ScheduleCatalogTests(unittest.TestCase):
             catalog.extract_schedule_pdfs(HTML+'''<h2>令和8年12月・令和9年1月催事予定表</h2>
               <a href="/ica/different.pdf">催事予定表</a>''',PAGE)
 
-    def test_new_pdf_reported_but_never_added_as_unverified_events(self):
-        original={"date":"2026-12-12","title":"既存イベントを保護する",
+    def test_approved_new_period_is_locked_as_separate_original(self):
+        locks=update_events.verified_schedule_locks()
+        self.assertEqual(set(locks),{"2026-10","2026-11","2026-12","2027-01"})
+        self.assertEqual(locks["2026-12"],locks["2027-01"])
+        self.assertNotEqual(locks["2026-10"],locks["2026-12"])
+
+    def test_unreviewed_next_period_is_reported_without_event_overwrite(self):
+        original={"date":"2027-02-12","title":"既存イベントを保護する",
                   "hall":"中ホール","time":"14:00〜","price":"1,000円"}
-        # The 2026-12/2027-01 PDF is an image-only document. Its catalog
+        # A later PDF is not yet reviewed. Its catalog
         # metadata is useful, but never authorizes an invented event row.
         with tempfile.TemporaryDirectory() as tmp:
             ev=Path(tmp)/"events.json"
@@ -73,8 +79,8 @@ class ScheduleCatalogTests(unittest.TestCase):
             ev.write_text(json.dumps([original],ensure_ascii=False),encoding="utf-8")
             meta.write_text("{}",encoding="utf-8")
             payload=b"%PDF-1.7\n"+b"P"*200
-            source={"label":"令和8年12月・令和9年1月ホール催事予定表",
-                    "months":["2026-12","2027-01"],"source_url":NEW}
+            source={"label":"令和9年2月・3月ホール催事予定表",
+                    "months":["2027-02","2027-03"],"source_url":NEW.replace("event2612-2701","event2702-03")}
             with (patch.object(update_events,"EVENTS_FILE",ev),
                   patch.object(update_events,"META_FILE",meta),
                   patch("update_events.discover_page",
@@ -93,8 +99,8 @@ class ScheduleCatalogTests(unittest.TestCase):
         self.assertEqual(result,[original])
         self.assertEqual(m["schedule_pdf_periods"][0]["status"],"awaiting_verification")
         self.assertEqual(m["schedule_review_candidates"][0]["months"],
-                         ["2026-12","2027-01"])
-        self.assertEqual(m["schedule_review_candidates"][0]["source_url"],NEW)
+                         ["2027-02","2027-03"])
+        self.assertEqual(m["schedule_review_candidates"][0]["source_url"],NEW.replace("event2612-2701","event2702-03"))
         self.assertFalse(m["schedule_replaced"])
         self.assertEqual(m["schedule_pdf_review"],None)
         self.assertTrue(any("照合待ち" in n for n in m["notes"]))

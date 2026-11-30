@@ -633,6 +633,32 @@ def verified_schedule_lock():
     return {"2026-10", "2026-11"}, data["source_pdf_sha256"]
 
 
+def verified_schedule_locks():
+    """Every independently checked PDF period is protected by its own SHA."""
+    old_months,old_sha=verified_schedule_lock()
+    locked={month:old_sha for month in old_months}
+    next_file=ROOT/"verified_schedule_2026_12_2027_01.json"
+    if next_file.exists():
+        data=json.loads(next_file.read_text(encoding="utf-8"))
+        rows=data.get("events",[])
+        sha=data.get("source_pdf_sha256")
+        if (data.get("schema_version")!=1 or
+            data.get("months")!=["2026-12","2027-01"] or
+            not isinstance(sha,str) or
+            not re.fullmatch(r"[0-9a-f]{64}",sha) or
+            len(rows)!=45 or
+            sum(e.get("date","").startswith("2026-12") for e in rows)!=24 or
+            sum(e.get("date","").startswith("2027-01") for e in rows)!=21 or
+            not all(e.get("source_confirmed") is True and
+                    e.get("source_pdf_sha256")==sha and
+                    e.get("source_url")==data.get("source_url")
+                    for e in rows)):
+            raise ValueError("12月・1月の確認済み催事予定表の形式が不正です")
+        locked["2026-12"]=sha
+        locked["2027-01"]=sha
+    return locked
+
+
 def main():
     old=dedupe(load_required_events(EVENTS_FILE)); old=[e for e in old if not is_stale_event_guide_notice(e)]; old_meta=load_json(META_FILE,{}); run_at=now_iso(); notes=[]; guide=[]; schedule=[]; park=[]; jr_walk=[]; schedule_trusted=False; target_yms=set(); source_success=False; forum_success=False; park_success=False; jr_success=False
     previous_urls=old_meta.get("resolved_urls") or {}; event_guide_pref=previous_urls.get("events") or DEFAULT_EVENT_GUIDE; schedule_page_pref=previous_urls.get("schedule") or DEFAULT_SCHEDULE_PAGE; event_guide=event_guide_pref; schedule_page=schedule_page_pref
@@ -661,7 +687,7 @@ def main():
     schedule_review_candidates=[]
     try:
         catalog=find_schedule_pdfs(schedule_page)
-        locked,expected_sha=verified_schedule_lock()
+        locked=verified_schedule_locks()
         covered_locked=set()
         for source in catalog:
             months=set(source["months"])
@@ -669,7 +695,8 @@ def main():
                    "source_url":source["source_url"]}
             protected=months & locked
             pending=months - locked
-            if protected and pending:
+            expected_values={locked[m] for m in protected}
+            if (protected and pending) or len(expected_values)>1:
                 # A file claiming both protected and new months is ambiguous.
                 # Never extrapolate an old baseline onto an unverified period.
                 entry["status"]="period_overlap_review"
@@ -685,17 +712,28 @@ def main():
                 entry["sha256"]=digest
                 if protected:
                     covered_locked.update(protected)
+                    expected_sha=next(iter(expected_values))
+                    old_period=protected.issubset({"2026-10","2026-11"})
                     if digest==expected_sha:
-                        schedule_pdf_review={
-                            "status":"unchanged",
-                            "source_url":source["source_url"],
-                            "baseline_sha256":expected_sha,
-                            "current_sha256":digest,
-                            "changed_count":0,"changed_rows":[]}
+                        if old_period:
+                            schedule_pdf_review={
+                                "status":"unchanged",
+                                "source_url":source["source_url"],
+                                "baseline_sha256":expected_sha,
+                                "current_sha256":digest,
+                                "changed_count":0,"changed_rows":[]}
                         entry["status"]="verified_unchanged"
                         notes.append("確認済み催事予定表は変更なし: "+
                                      ", ".join(sorted(protected)))
                         source_success=True;forum_success=True
+                    elif not old_period:
+                        # Future PDF rows are pinned, but no image-cell baseline
+                        # has been approved for this different PDF layout.
+                        # Preserve all 45 rows and require independent review.
+                        entry["status"]="verified_changed_requires_review"
+                        entry["baseline_sha256"]=expected_sha
+                        notes.append("12月以降の確認済み催事予定表PDFに変更あり（自動上書きせず再照合）: "+
+                                     ", ".join(sorted(protected)))
                     else:
                         entry["status"]="verified_changed_requires_review"
                         try:

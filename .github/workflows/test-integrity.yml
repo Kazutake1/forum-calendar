@@ -27,43 +27,16 @@ jobs:
           node --version
           test "$(node --version)" = "v22.23.4"
       - run: pip install -r requirements.txt
-      - name: Temporary read-only current PDF diagnostic
-        if: github.event_name == 'pull_request' && github.head_ref == 'feat/schedule-rolling-periods-2026-12'
-        shell: bash
-        run: |
-          python - <<'PY'
-          from bs4 import BeautifulSoup
-          from urllib.parse import urljoin
-          from update_events import get, DEFAULT_SCHEDULE_PAGE
-          import fitz,hashlib
-          html=get(DEFAULT_SCHEDULE_PAGE).text
-          soup=BeautifulSoup(html,'html.parser')
-          for h in soup.find_all('h2'):
-              print('PDF_SECTION',h.get_text(' ',strip=True),flush=True)
-          for a in soup.find_all('a',href=True):
-              label=a.get_text(' ',strip=True)
-              if '催事予定表' not in label or '.pdf' not in a['href'].lower(): continue
-              url=urljoin(DEFAULT_SCHEDULE_PAGE,a['href'])
-              print('PDF_ENTRY',repr(label),url,flush=True)
-              pdf=get(url).content
-              with fitz.open(stream=pdf,filetype='pdf') as doc:
-                  print('PDF_PROPERTIES',hashlib.sha256(pdf).hexdigest(),len(pdf),doc.page_count,[len(p.get_text().strip()) for p in doc],flush=True)
-                  if 'event2612-2701.pdf' in url:
-                      import base64
-                      page=doc[0]
-                      for key,clip in (('TOP',fitz.Rect(0,0,page.rect.width,page.rect.height/2)),
-                                       ('BOTTOM',fitz.Rect(0,page.rect.height/2,page.rect.width,page.rect.height))):
-                          pix=page.get_pixmap(matrix=fitz.Matrix(2.7,2.7),clip=clip,
-                                              colorspace=fitz.csRGB,alpha=False)
-                          data=pix.tobytes('jpeg',jpg_quality=83)
-                          print('SCHEDULE_IMAGE_'+key+'='+base64.b64encode(data).decode('ascii'),flush=True)
-          PY
       - name: Python data, identity, and archival regression tests
         run: python -m unittest discover -s tests -v
       - name: Browser manual merge regression tests
         run: node tests/test_manual_merge.cjs
       - name: Verified schedule regression tests
         run: node tests/test_verified_schedule.cjs
+      - name: Future verified schedule regression tests
+        run: node tests/test_future_schedule.cjs
+      - name: Future verified schedule offline cache tests
+        run: node tests/test_future_offline.cjs
       - name: Interrupted month-navigation regression tests
         run: node tests/test_month_animation.cjs
       - name: Calendar selection regression tests
@@ -78,7 +51,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m py_compile event_integrity.py update_events.py update_events_no_ocr.py jr_walking_web.py manage_manual_events.py
+          python -m py_compile event_integrity.py update_events.py update_events_no_ocr.py jr_walking_web.py manage_manual_events.py schedule_catalog.py
           python -m json.tool event-policy.json > /dev/null
           python - <<'PY'
           import re
@@ -130,9 +103,9 @@ jobs:
           required = {
               "index.html", "sw.js", "manifest.json",
               "icon-180.png", "icon-192.png", "icon-512.png",
-              "manual-events.js", "verified-schedule.js",
+              "manual-events.js", "verified-schedule.js", "verified-future-schedule.js",
               "events.json", "manual_events.json",
-              "verified_schedule.json", "event-policy.json",
+              "verified_schedule.json", "verified_schedule_2026_12_2027_01.json", "event-policy.json",
               "update-meta.json",
           }
           generated_theme_css = {"assets/css/style.css"}
@@ -153,7 +126,7 @@ jobs:
               if hashlib.sha256(original).digest() != hashlib.sha256(published).digest():
                   raise AssertionError(f"Published PWA asset changed: {name}")
           print(
-              "PASS: Jekyll 3 build output contains only 13 byte-identical "
-              "PWA assets plus expected generated theme CSS (14 files total)"
+              "PASS: Jekyll 3 build output contains only 15 byte-identical "
+              "PWA assets plus expected generated theme CSS (16 files total)"
           )
           PY
