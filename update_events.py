@@ -56,6 +56,14 @@ REVIEWED_GUIDE_IDENTITIES = (
      "音楽家の集い Vol.113 峰岸桂子＆ルイス・サルトール「ラテンの魅力」",
      "音楽家の集いVol.113「ラテンの魅力 峰岸桂子＆ルイス・サルトール」"),
     ("2027-01-23", "小ホール", "春風亭朝枝独演会", "古今亭文菊独演会"),
+    # Independently reviewed 2026-11-30 guide candidates: same date, hall,
+    # work/program; keep old ticket details and all change-history aliases.
+    ("2027-02-27", "中ホール",
+     "音楽家の集い Vol.115 パクスコーラス モーツァルト／レクイエム",
+     "音楽家の集い2026「モーツァルト レクイエムニ短調K.626」"),
+    ("2027-03-22", "大ホール",
+     "ワンコインコンサートスペシャル 音楽三昧「ドイツ編」",
+     "ワンコインコンサートスペシャル「音楽三昧」～ドイツ編～"),
 )
 
 def now_iso():
