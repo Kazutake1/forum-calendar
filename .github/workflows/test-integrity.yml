@@ -48,6 +48,15 @@ jobs:
               pdf=get(url).content
               with fitz.open(stream=pdf,filetype='pdf') as doc:
                   print('PDF_PROPERTIES',hashlib.sha256(pdf).hexdigest(),len(pdf),doc.page_count,[len(p.get_text().strip()) for p in doc],flush=True)
+                  if 'event2612-2701.pdf' in url:
+                      import base64
+                      page=doc[0]
+                      for key,clip in (('TOP',fitz.Rect(0,0,page.rect.width,page.rect.height/2)),
+                                       ('BOTTOM',fitz.Rect(0,page.rect.height/2,page.rect.width,page.rect.height))):
+                          pix=page.get_pixmap(matrix=fitz.Matrix(2.7,2.7),clip=clip,
+                                              colorspace=fitz.csRGB,alpha=False)
+                          data=pix.tobytes('jpeg',jpg_quality=83)
+                          print('SCHEDULE_IMAGE_'+key+'='+base64.b64encode(data).decode('ascii'),flush=True)
           PY
       - name: Python data, identity, and archival regression tests
         run: python -m unittest discover -s tests -v
