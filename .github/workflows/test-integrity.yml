@@ -32,6 +32,7 @@ jobs:
         run: |
           python - <<'PY'
           from jr_walking_web import _get, BASE
+          import jr_walking_web
           from bs4 import BeautifulSoup
           from urllib.parse import urljoin
           import fitz
@@ -47,6 +48,7 @@ jobs:
                       urls=list(dict.fromkeys(urljoin(BASE,a['href']) for a in soup.find_all('a',href=True) if '.pdf' in a['href'].lower() and 'パンフレット' in a.get_text(' ',strip=True)))
                       for url in urls[:2]:
                           try:
+                              jr_walking_web.MAX_DOWNLOAD=32*1024*1024
                               pdf=_get(url).content
                               with fitz.open(stream=pdf,filetype='pdf') as doc:
                                   print('JR_PDF',url,len(pdf),len(doc),[len(p.get_text().strip()) for p in doc])
