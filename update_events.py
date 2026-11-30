@@ -237,13 +237,17 @@ def discover_page(kind,preferred):
         if page_is_valid(url,kind): return url,"discovered"
     raise RuntimeError(f"{kind}ページの自動探索に失敗しました")
 
+def find_schedule_pdfs(schedule_page):
+    """Discover ALL official two-month PDFs, including December -> January."""
+    from schedule_catalog import extract_schedule_pdfs
+    return extract_schedule_pdfs(get(schedule_page).text, schedule_page)
+
+
 def find_schedule_pdf(schedule_page):
-    r=get(schedule_page); soup=BeautifulSoup(r.text,"html.parser"); links=[]
-    for a in soup.find_all("a",href=True):
-        text=clean(a.get_text(" ",strip=True)); href=urljoin(schedule_page,a["href"]); u=urlparse(href)
-        if u.scheme=="https" and u.hostname in ALLOWED_HOSTS and u.path.lower().endswith(".pdf") and ("催事予定表" in text or "イベント" in text): links.append((text,href))
-    if not links: raise RuntimeError("催事予定表PDFが見つかりません")
-    return links[0]
+    """Legacy single-PDF caller: select newest, never the oldest on the page."""
+    newest=find_schedule_pdfs(schedule_page)[-1]
+    return newest["label"],newest["source_url"]
+
 
 def infer_year_months(label,pdf_url):
     m=re.search(r"令和\s*(\d+)年\s*(\d+)月.*?(\d+)月",label)
@@ -653,51 +657,91 @@ def main():
         else: notes.append("公式イベント案内: 確実に統合できる構造化イベント0件")
     except Exception as e: notes.append(f"公式イベント案内取得失敗: {clean(e,180)}")
     schedule_pdf_review=None
+    schedule_pdf_periods=[]
+    schedule_review_candidates=[]
     try:
-        label,pdf_url=find_schedule_pdf(schedule_page); pdf=get(pdf_url).content; year,months=infer_year_months(label,pdf_url)
-        target_yms={f"{year:04d}-{m:02d}" for m in months}
+        catalog=find_schedule_pdfs(schedule_page)
         locked,expected_sha=verified_schedule_lock()
-        protected=target_yms & locked
-        if protected:
-            target_yms-=protected
-            changed=hashlib.sha256(pdf).hexdigest()!=expected_sha
-            notes.append("照合済みの月は予定表OCRで上書きしません: "+", ".join(sorted(protected))+
-                         ("（予定表PDF更新のため要再確認）" if changed else ""))
-            if changed:
-                # The reference PDF has image-only content. Report precisely
-                # which verified rows/cells changed; do not turn pixels or OCR
-                # into an unverified event correction.
-                try:
-                    from schedule_pdf_diff import compare_against_pinned
-                    schedule_pdf_review=compare_against_pinned(pdf)
-                    schedule_pdf_review["source_url"]=pdf_url
-                    if schedule_pdf_review["status"]=="rows_changed":
-                        notes.append(
-                            "催事予定表の画像比較: 変更候補"+
-                            str(schedule_pdf_review["changed_count"])+
-                            "行（update-meta.json の schedule_pdf_review を参照）")
-                    elif schedule_pdf_review["status"]=="pdf_changed_no_row_changes":
-                        notes.append("催事予定表の画像比較: 登録済み58行の表示に変化なし")
+        covered_locked=set()
+        for source in catalog:
+            months=set(source["months"])
+            entry={"months":source["months"],"label":clean(source["label"],160),
+                   "source_url":source["source_url"]}
+            protected=months & locked
+            pending=months - locked
+            if protected and pending:
+                # A file claiming both protected and new months is ambiguous.
+                # Never extrapolate an old baseline onto an unverified period.
+                entry["status"]="period_overlap_review"
+                notes.append("催事予定表の新旧月が混在し、照合を保留: "+
+                             ", ".join(source["months"]))
+                schedule_pdf_periods.append(entry)
+                continue
+            try:
+                pdf=get(source["source_url"]).content
+                if not pdf.startswith(b"%PDF-") or len(pdf)<100:
+                    raise ValueError("公式PDFの内容が不正です")
+                digest=hashlib.sha256(pdf).hexdigest()
+                entry["sha256"]=digest
+                if protected:
+                    covered_locked.update(protected)
+                    if digest==expected_sha:
+                        schedule_pdf_review={
+                            "status":"unchanged",
+                            "source_url":source["source_url"],
+                            "baseline_sha256":expected_sha,
+                            "current_sha256":digest,
+                            "changed_count":0,"changed_rows":[]}
+                        entry["status"]="verified_unchanged"
+                        notes.append("確認済み催事予定表は変更なし: "+
+                                     ", ".join(sorted(protected)))
+                        source_success=True;forum_success=True
                     else:
-                        notes.append("催事予定表の画像比較: レイアウト変更のため全件保留")
-                except Exception as e:
-                    schedule_pdf_review={
-                        "status":"layout_review",
-                        "reason":clean(e,160),
-                        "source_url":pdf_url,
-                        "baseline_sha256":expected_sha,
-                        "current_sha256":hashlib.sha256(pdf).hexdigest()
-                    }
-                    notes.append("催事予定表の画像比較: 安全に照合できず、58件を保持")
-            else:
-                schedule_pdf_review={"status":"unchanged","source_url":pdf_url,
-                                     "baseline_sha256":expected_sha,
-                                     "current_sha256":expected_sha,
-                                     "changed_count":0,"changed_rows":[]}
-                source_success=True;forum_success=True
-        if target_yms:
-            notes.append("催事予定表OCRは無効です。未照合月は既存データを維持: "+", ".join(sorted(target_yms)))
-    except Exception as e: notes.append(f"催事予定表確認失敗: {clean(e,180)}")
+                        entry["status"]="verified_changed_requires_review"
+                        try:
+                            from schedule_pdf_diff import compare_against_pinned
+                            schedule_pdf_review=compare_against_pinned(pdf)
+                            schedule_pdf_review["source_url"]=source["source_url"]
+                            if schedule_pdf_review["status"]=="rows_changed":
+                                notes.append("確認済み催事予定表に変更候補"+
+                                             str(schedule_pdf_review["changed_count"])+
+                                             "行（詳細はschedule_pdf_review）")
+                            elif schedule_pdf_review["status"]=="pdf_changed_no_row_changes":
+                                notes.append("確認済み催事予定表PDFは更新されましたが、58行の表示は同じです")
+                            else:
+                                notes.append("確認済み催事予定表の構造が変更され、再照合が必要です")
+                        except Exception as error:
+                            schedule_pdf_review={
+                                "status":"layout_review",
+                                "reason":clean(error,160),
+                                "source_url":source["source_url"],
+                                "baseline_sha256":expected_sha,
+                                "current_sha256":digest}
+                            notes.append("確認済み催事予定表の変更を安全に比較できません")
+                else:
+                    # A new month has not been visually confirmed.
+                    # Image-based PDFs cannot be converted into certified
+                    # performances without independent source inspection.
+                    entry["status"]="awaiting_verification"
+                    review={"months":source["months"],
+                            "source_url":source["source_url"],
+                            "source_sha256":digest,
+                            "reason":"催事予定表の新しい対象月は原本照合前のため保留"}
+                    schedule_review_candidates.append(review)
+                    notes.append("新しい催事予定表の照合待ち: "+", ".join(source["months"]))
+                    source_success=True
+            except Exception as error:
+                entry["status"]="fetch_failed"
+                entry["reason"]=clean(error,160)
+                notes.append("催事予定表PDFの取得・検証失敗: "+
+                             ", ".join(source["months"])+
+                             "（既存データ保持）")
+            schedule_pdf_periods.append(entry)
+        if locked and covered_locked != locked:
+            notes.append("旧版の確認済み催事予定表は取得できない月も保護します: "+
+                         ", ".join(sorted(locked-covered_locked)))
+    except Exception as error:
+        notes.append("催事予定表確認失敗: "+clean(error,180))
     try:
         city_park,checked=parse_city_park_events()
         park.extend(city_park)
@@ -725,7 +769,7 @@ def main():
     merged=dedupe(base)
     if not merged: merged=old
     last_success=run_at if source_success else old_meta.get("last_successful_source_at") or old_meta.get("updated_at") or ""; last_forum=run_at if forum_success else old_meta.get("last_successful_forum_at") or old_meta.get("last_successful_source_at") or old_meta.get("updated_at") or ""; last_park=run_at if park_success else old_meta.get("last_successful_park_at") or ""; status="ok" if forum_success else ("partial" if source_success else "fallback")
-    EVENTS_FILE.write_text(json.dumps(merged,ensure_ascii=False,indent=2),encoding="utf-8"); jst=timezone(timedelta(hours=9)); META_FILE.write_text(json.dumps({"status":status,"updated_at":run_at,"updated_at_jst":datetime.now(jst).strftime("%Y/%m/%d %H:%M"),"last_successful_source_at":last_success,"last_successful_forum_at":last_forum,"last_successful_park_at":last_park,"event_count":len(merged),"schedule_replaced":schedule_trusted,"guide_review_candidates":guide_reviews,"schedule_pdf_review":schedule_pdf_review,"notes":notes,"resolved_urls":{"events":event_guide,"schedule":schedule_page},"sources":[schedule_page,event_guide,"https://www.city.inazawa.aichi.jp/event2d/event_list.php?ev=2","https://www.inazawa-kankou.jp/archives/category/event",JR_WALK_HOME]},ensure_ascii=False,indent=2),encoding="utf-8"); print("\n".join(notes)); print(f"events: {len(old)} -> {len(merged)}; status={status}")
+    EVENTS_FILE.write_text(json.dumps(merged,ensure_ascii=False,indent=2),encoding="utf-8"); jst=timezone(timedelta(hours=9)); META_FILE.write_text(json.dumps({"status":status,"updated_at":run_at,"updated_at_jst":datetime.now(jst).strftime("%Y/%m/%d %H:%M"),"last_successful_source_at":last_success,"last_successful_forum_at":last_forum,"last_successful_park_at":last_park,"event_count":len(merged),"schedule_replaced":schedule_trusted,"guide_review_candidates":guide_reviews,"schedule_pdf_review":schedule_pdf_review,"schedule_pdf_periods":schedule_pdf_periods,"schedule_review_candidates":schedule_review_candidates,"notes":notes,"resolved_urls":{"events":event_guide,"schedule":schedule_page},"sources":[schedule_page,event_guide,"https://www.city.inazawa.aichi.jp/event2d/event_list.php?ev=2","https://www.inazawa-kankou.jp/archives/category/event",JR_WALK_HOME]},ensure_ascii=False,indent=2),encoding="utf-8"); print("\n".join(notes)); print(f"events: {len(old)} -> {len(merged)}; status={status}")
 
 if __name__=="__main__":
     raise SystemExit("update_events.py の直接実行は無効です。update_events_no_ocr.py を使用してください。")

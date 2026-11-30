@@ -1,11 +1,14 @@
-const CACHE='forum-calendar-v9-3-7-r6';
+const CACHE='forum-calendar-v9-3-7-r7';
 const AUTO_DATA='./events.json';
 const POLICY_DATA='./event-policy.json';
 const MANUAL_DATA='./manual_events.json';
 const VERIFIED_DATA='./verified_schedule.json';
+const FUTURE_DATA='./verified_schedule_2026_12_2027_01.json';
+const FUTURE_SHA='42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1';
+const FUTURE_URL='https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf';
 const VERIFIED_SHA='78814855cb140f4d5fda740966838e5854dcb23212bbd838f3a0463e86c56e1b';
-const STATIC=['./','./index.html','./manifest.json','./icon-180.png','./icon-192.png','./icon-512.png','./manual-events.js','./verified-schedule.js'];
-const PRECACHE_DATA=[AUTO_DATA,POLICY_DATA,MANUAL_DATA,VERIFIED_DATA];
+const STATIC=['./','./index.html','./manifest.json','./icon-180.png','./icon-192.png','./icon-512.png','./manual-events.js','./verified-schedule.js','./verified-future-schedule.js'];
+const PRECACHE_DATA=[AUTO_DATA,POLICY_DATA,MANUAL_DATA,VERIFIED_DATA,FUTURE_DATA];
 const DATA_PATHS=['/update-meta.json'];
 
 const validDate=value=>{
@@ -130,6 +133,34 @@ const validVerifiedData=data=>{
   }
   return october===28&&november===30;
 };
+const validFutureData=data=>{
+  if(!data||typeof data!=='object'||Array.isArray(data)||data.schema_version!==1||
+     data.source_pdf_sha256!==FUTURE_SHA||data.source_url!==FUTURE_URL||
+     !Array.isArray(data.months)||data.months.join(',')!=='2026-12,2027-01'||
+     !Array.isArray(data.events)||data.events.length!==45)return false;
+  const ids=new Set(),slots=new Set();let dec=0,jan=0;
+  for(const event of data.events){
+    if(!event||typeof event!=='object'||Array.isArray(event)||
+       !/^schedule-(12|01)-\d{2}$/.test(event.id)||ids.has(event.id)||
+       !validDate(event.date)||!/^(2026-12|2027-01)-\d{2}$/.test(event.date)||
+       !['大ホール','中ホール','小ホール'].includes(event.hall)||
+       !Array.isArray(event.venues)||event.venues.length!==1||event.venues[0]!==event.hall||
+       typeof event.title!=='string'||!event.title.trim()||typeof event.time!=='string'||
+       event.source_type!=='city_schedule'||event.source_confirmed!==true||
+       event.source_pdf_sha256!==FUTURE_SHA||event.source_url!==FUTURE_URL||
+       typeof event.source_row!=='string')return false;
+    const mo=event.date.slice(5,7),n=parseInt(event.id.slice(-2),10);
+    if(n<1||event.id.slice(9,11)!==(mo==='12'?'12':'01')||
+       event.source_row!=='PDF page 1, month '+(mo==='12'?'12':'1')+', row '+n)return false;
+    const slot=[event.date,event.hall,event.title,event.time].join('|');
+    if(slots.has(slot))return false;
+    ids.add(event.id);slots.add(slot);
+    if(mo==='12')dec++;else jan++;
+  }
+  return dec===24&&jan===21&&
+    Array.from({length:24},(_,i)=>'schedule-12-'+String(i+1).padStart(2,'0')).every(id=>ids.has(id))&&
+    Array.from({length:21},(_,i)=>'schedule-01-'+String(i+1).padStart(2,'0')).every(id=>ids.has(id));
+};
 const jsonHeaders=staleHeader=>({
   'Content-Type':'application/json; charset=utf-8',
   ...(staleHeader?{[staleHeader]:'stale'}:{})
@@ -179,7 +210,8 @@ const precacheValidatedData=async cache=>{
   const targets=[
     [AUTO_DATA,validAutoData,'イベントデータ'],
     [MANUAL_DATA,data=>validManualData(data,policy),'手動イベントデータ'],
-    [VERIFIED_DATA,validVerifiedData,'確認済み予定表']
+    [VERIFIED_DATA,validVerifiedData,'確認済み予定表'],
+    [FUTURE_DATA,validFutureData,'12月・1月確認済み予定表']
   ];
   for(const [path,validator,label] of targets){
     const body=await readValidatedBody(await fetch(path,{cache:'no-store'}),validator,label);
@@ -209,6 +241,11 @@ self.addEventListener('fetch',e=>{
   }
   if(url.pathname.endsWith('/verified_schedule.json')){
     e.respondWith(fetchValidated(req,VERIFIED_DATA,validVerifiedData,'X-Forum-Verified-Cache','確認済み予定表'));
+    return;
+  }
+  if(url.pathname.endsWith('/verified_schedule_2026_12_2027_01.json')){
+    e.respondWith(fetchValidated(req,FUTURE_DATA,validFutureData,
+      'X-Forum-Future-Cache','12月・1月確認済み予定表'));
     return;
   }
   if(url.pathname.endsWith('/manual_events.json')){
