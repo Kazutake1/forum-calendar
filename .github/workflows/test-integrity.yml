@@ -27,6 +27,35 @@ jobs:
           node --version
           test "$(node --version)" = "v22.23.4"
       - run: pip install -r requirements.txt
+      - name: Temporary read-only JR public source diagnostic
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/jr-walking-official-source'
+        run: |
+          python - <<'PY'
+          from jr_walking_web import _get, BASE
+          from bs4 import BeautifulSoup
+          from urllib.parse import urljoin
+          import fitz
+          for path in ('index.html','course/'):
+              try:
+                  response=_get(urljoin(BASE,path))
+                  soup=BeautifulSoup(response.text,'html.parser')
+                  print('JR_PAGE',path,response.status_code,len(response.content))
+                  print('JR_LINKS',[(a.get_text(' ',strip=True)[:80],a.get('href')) for a in soup.find_all('a',href=True) if '.pdf' in a['href'].lower() or '/course/detail/' in a['href'] or 'パンフレット' in a.get_text(' ',strip=True)][:35])
+                  print('JR_SCRIPTS', [a.get('src') for a in soup.find_all('script',src=True)][:25])
+                  print('JR_TEXT',soup.get_text(' ',strip=True)[:600])
+                  if path=='index.html':
+                      urls=list(dict.fromkeys(urljoin(BASE,a['href']) for a in soup.find_all('a',href=True) if '.pdf' in a['href'].lower() and 'パンフレット' in a.get_text(' ',strip=True)))
+                      for url in urls[:2]:
+                          try:
+                              pdf=_get(url).content
+                              with fitz.open(stream=pdf,filetype='pdf') as doc:
+                                  print('JR_PDF',url,len(pdf),len(doc),[len(p.get_text().strip()) for p in doc])
+                                  for i,p in enumerate(doc):
+                                      txt=p.get_text()
+                                      if '稲沢' in txt: print('JR_PDF_TARGET',i,repr(txt[max(0,txt.index('稲沢')-240):txt.index('稲沢')+300]))
+                          except Exception as e: print('JR_PDF_ERROR',str(e)[:250])
+              except Exception as e: print('JR_PAGE_ERROR',path,str(e)[:250])
+          PY
       - name: Python data, identity, and archival regression tests
         run: python -m unittest discover -s tests -v
       - name: Browser manual merge regression tests
