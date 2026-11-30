@@ -1,10 +1,10 @@
 {
   "status": "ok",
-  "updated_at": "2026-11-29T03:03:13+00:00",
-  "updated_at_jst": "2026/11/29 12:03",
-  "last_successful_source_at": "2026-11-29T03:03:13+00:00",
-  "last_successful_forum_at": "2026-11-29T03:03:13+00:00",
-  "last_successful_park_at": "2026-11-29T03:03:13+00:00",
+  "updated_at": "2026-11-30T03:27:19+00:00",
+  "updated_at_jst": "2026/11/30 12:29",
+  "last_successful_source_at": "2026-11-30T03:27:19+00:00",
+  "last_successful_forum_at": "2026-11-30T03:27:19+00:00",
+  "last_successful_park_at": "2026-11-30T03:27:19+00:00",
   "event_count": 79,
   "schedule_replaced": false,
   "guide_review_candidates": [
@@ -21,7 +21,7 @@
           "time": "14:00〜"
         }
       ],
-      "checked_at": "2026-11-29T03:03:13+00:00"
+      "checked_at": "2026-11-30T03:27:19+00:00"
     },
     {
       "date": "2027-03-22",
@@ -36,7 +36,7 @@
           "time": ""
         }
       ],
-      "checked_at": "2026-11-29T03:03:13+00:00"
+      "checked_at": "2026-11-30T03:27:19+00:00"
     }
   ],
   "schedule_pdf_review": {
@@ -54,8 +54,8 @@
     "公式イベント案内: 安全に採用した3件",
     "照合済みの月は予定表OCRで上書きしません: 2026-10, 2026-11",
     "文化の丘公園（市公式） 0件 / カレンダー13ページ確認",
-    "文化の丘公園（観光協会） 0件 / 0ページ確認",
-    "JR東海さわやかウォーキング取得失敗: JR東海公式Webに稲沢駅スタートの公開コースなし（既存JRデータ維持）"
+    "文化の丘公園（観光協会） 0件 / 3ページ確認",
+    "JR東海さわやかウォーキング取得失敗: 403 Client Error: Forbidden for url: https://walking.jr-central.co.jp/common/_api/course_search?stname=%88%EE%91%F2"
   ],
   "resolved_urls": {
     "events": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
