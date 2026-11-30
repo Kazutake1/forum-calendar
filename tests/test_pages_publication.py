@@ -16,8 +16,9 @@ CONFIG = ROOT / "_config.yml"
 PUBLIC_ASSETS = frozenset({
     "index.html", "sw.js", "manifest.json",
     "icon-180.png", "icon-192.png", "icon-512.png",
-    "manual-events.js", "verified-schedule.js",
+    "manual-events.js", "verified-schedule.js", "verified-future-schedule.js",
     "events.json", "manual_events.json", "verified_schedule.json",
+    "verified_schedule_2026_12_2027_01.json",
     "event-policy.json", "update-meta.json",
 })
 JEKYLL_3_DEFAULT_EXCLUDES = frozenset({

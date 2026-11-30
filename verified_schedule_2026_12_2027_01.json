@@ -1,0 +1,777 @@
+{
+  "schema_version": 1,
+  "months": [
+    "2026-12",
+    "2027-01"
+  ],
+  "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+  "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+  "source_checked_at_label": "令和8年11月6日現在",
+  "events": [
+    {
+      "id": "schedule-12-01",
+      "date": "2026-12-02",
+      "weekday": "水",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "13:30-15:00",
+      "title": "なかよし（ＢＡＮストレッチサークル）",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 1",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-02",
+      "date": "2026-12-04",
+      "weekday": "金",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "13:30-15:30",
+      "title": "Voiceはなみずき　第15回朗読会",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 2",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-03",
+      "date": "2026-12-05",
+      "weekday": "土",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "14:00-",
+      "title": "第29回稲沢ギターアンサンブル　定期演奏会",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 3",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-04",
+      "date": "2026-12-07",
+      "weekday": "月",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "10:00-11:30",
+      "title": "なかよし（ＢＡＮストレッチサークル）",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 4",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-05",
+      "date": "2026-12-09",
+      "weekday": "水",
+      "holiday_mark_on_pdf": false,
+      "hall": "中ホール",
+      "venues": [
+        "中ホール"
+      ],
+      "time": "①14:00- ②18:30-",
+      "title": "創立30周年記念特別例会前進座",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 5",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-06",
+      "date": "2026-12-11",
+      "weekday": "金",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "10:00-11:30",
+      "title": "なかよし（ＢＡＮストレッチサークル）",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 6",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-07",
+      "date": "2026-12-12",
+      "weekday": "土",
+      "holiday_mark_on_pdf": false,
+      "hall": "大ホール",
+      "venues": [
+        "大ホール"
+      ],
+      "time": "13:15-16:30",
+      "title": "稲沢地区まちづくり　ふれ愛演奏会",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 7",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-08",
+      "date": "2026-12-12",
+      "weekday": "土",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "",
+      "title": "ピアノ教室luce　クリスマスコンサート2026",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 8",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-09",
+      "date": "2026-12-12",
+      "weekday": "土",
+      "holiday_mark_on_pdf": false,
+      "hall": "中ホール",
+      "venues": [
+        "中ホール"
+      ],
+      "time": "15:30-",
+      "title": "C.B.Tチャーム・バレエスタジオ第3回発表会",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 9",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-10",
+      "date": "2026-12-13",
+      "weekday": "日",
+      "holiday_mark_on_pdf": false,
+      "hall": "大ホール",
+      "venues": [
+        "大ホール"
+      ],
+      "time": "16:30-18:55",
+      "title": "劇団四季　コーラスライン",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 10",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-11",
+      "date": "2026-12-13",
+      "weekday": "日",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "",
+      "title": "ピアノ教室luce　クリスマスコンサート2026",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 11",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-12",
+      "date": "2026-12-15",
+      "weekday": "火",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "10:30-11:15",
+      "title": "0歳からのファミリーコンサートvol.6　おやこでメリークリスマス稲沢公演",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 12",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-13",
+      "date": "2026-12-15",
+      "weekday": "火",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "13:30-15:00",
+      "title": "なかよし（ＢＡＮストレッチサークル）",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 13",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-14",
+      "date": "2026-12-15",
+      "weekday": "火",
+      "holiday_mark_on_pdf": false,
+      "hall": "中ホール",
+      "venues": [
+        "中ホール"
+      ],
+      "time": "",
+      "title": "食品衛生責任者養成講習会",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 14",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-15",
+      "date": "2026-12-16",
+      "weekday": "水",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "10:00-11:20",
+      "title": "童謡・唱歌を中心に懐かしい歌をうたいましょう！（お茶又はお水付）",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 15",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-16",
+      "date": "2026-12-19",
+      "weekday": "土",
+      "holiday_mark_on_pdf": false,
+      "hall": "大ホール",
+      "venues": [
+        "大ホール"
+      ],
+      "time": "",
+      "title": "第9回リノキッズスクール発表会",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 16",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-17",
+      "date": "2026-12-19",
+      "weekday": "土",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "18:30-",
+      "title": "中学生以上例会「あみあみばあちゃん」（小心ズ）",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 17",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-18",
+      "date": "2026-12-19",
+      "weekday": "土",
+      "holiday_mark_on_pdf": false,
+      "hall": "中ホール",
+      "venues": [
+        "中ホール"
+      ],
+      "time": "17:00-",
+      "title": "NSJO第62回定期演奏会",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 18",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-19",
+      "date": "2026-12-20",
+      "weekday": "日",
+      "holiday_mark_on_pdf": false,
+      "hall": "大ホール",
+      "venues": [
+        "大ホール"
+      ],
+      "time": "10:00-15:00",
+      "title": "令和8年度　愛知県アンサンブルコンテスト西尾張地区大会",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 19",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-20",
+      "date": "2026-12-20",
+      "weekday": "日",
+      "holiday_mark_on_pdf": false,
+      "hall": "中ホール",
+      "venues": [
+        "中ホール"
+      ],
+      "time": "15:30-",
+      "title": "糸尾和栄バレエスタジオクリスマスコンサート2026",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 20",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-21",
+      "date": "2026-12-23",
+      "weekday": "水",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "10:00-11:30",
+      "title": "なかよし（ＢＡＮストレッチサークル）",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 21",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-22",
+      "date": "2026-12-26",
+      "weekday": "土",
+      "holiday_mark_on_pdf": false,
+      "hall": "中ホール",
+      "venues": [
+        "中ホール"
+      ],
+      "time": "",
+      "title": "ミュージックコンサート",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 22",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-23",
+      "date": "2026-12-27",
+      "weekday": "日",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "",
+      "title": "ピアノ教室luce　クリスマスコンサート2026",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 23",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-12-24",
+      "date": "2026-12-28",
+      "weekday": "月",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "10:00-16:00",
+      "title": "友遊カルチャーセンターfestival2026",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 12, row 24",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-01",
+      "date": "2027-01-05",
+      "weekday": "火",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "10:00-11:30",
+      "title": "なかよし（ＢＡＮストレッチサークル）",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 1",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-02",
+      "date": "2027-01-08",
+      "weekday": "金",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "13:30-15:00",
+      "title": "なかよし（ＢＡＮストレッチサークル）",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 2",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-03",
+      "date": "2027-01-09",
+      "weekday": "土",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "14:00-16:00",
+      "title": "講演会「出会いからはじまる共生」",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 3",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-04",
+      "date": "2027-01-10",
+      "weekday": "日",
+      "holiday_mark_on_pdf": false,
+      "hall": "大ホール",
+      "venues": [
+        "大ホール"
+      ],
+      "time": "10:00-",
+      "title": "令和9年稲沢市二十歳のつどい",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 4",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-05",
+      "date": "2027-01-10",
+      "weekday": "日",
+      "holiday_mark_on_pdf": false,
+      "hall": "中ホール",
+      "venues": [
+        "中ホール"
+      ],
+      "time": "14:00-",
+      "title": "音楽家の集いVol.114「尾髙詩音里＆新庄龍馬デュオリサイタル」",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 5",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-06",
+      "date": "2027-01-11",
+      "weekday": "月",
+      "holiday_mark_on_pdf": true,
+      "hall": "大ホール",
+      "venues": [
+        "大ホール"
+      ],
+      "time": "13:30-",
+      "title": "サイトウキネンウインドオーケストラ　記念コンサート",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 6",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-07",
+      "date": "2027-01-11",
+      "weekday": "月",
+      "holiday_mark_on_pdf": true,
+      "hall": "中ホール",
+      "venues": [
+        "中ホール"
+      ],
+      "time": "10:00-",
+      "title": "第33回愛知県ヴォーカル・アンサンブルコンテスト（高等学校部門）",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 7",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-08",
+      "date": "2027-01-12",
+      "weekday": "火",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "10:00-11:30",
+      "title": "なかよし（ＢＡＮストレッチサークル）",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 8",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-09",
+      "date": "2027-01-13",
+      "weekday": "水",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "10:00-11:20",
+      "title": "童謡・唱歌を中心に懐かしい歌をうたいましょう！（お茶又はお水付）",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 9",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-10",
+      "date": "2027-01-17",
+      "weekday": "日",
+      "holiday_mark_on_pdf": false,
+      "hall": "大ホール",
+      "venues": [
+        "大ホール"
+      ],
+      "time": "13:00-",
+      "title": "落合博満×森繁和　プロ野球トーク2027",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 10",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-11",
+      "date": "2027-01-17",
+      "weekday": "日",
+      "holiday_mark_on_pdf": false,
+      "hall": "中ホール",
+      "venues": [
+        "中ホール"
+      ],
+      "time": "15:00-",
+      "title": "栗原 至パーカッションリサイタル愛知公演",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 11",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-12",
+      "date": "2027-01-19",
+      "weekday": "火",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "10:00-11:30",
+      "title": "なかよし（ＢＡＮストレッチサークル）",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 12",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-13",
+      "date": "2027-01-23",
+      "weekday": "土",
+      "holiday_mark_on_pdf": false,
+      "hall": "大ホール",
+      "venues": [
+        "大ホール"
+      ],
+      "time": "①10:30- ②13:30- ③16:30-",
+      "title": "恐竜ラボ！ギガ・ミッションfrom DINO-A-LIVE",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 13",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-14",
+      "date": "2027-01-23",
+      "weekday": "土",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "14:00-",
+      "title": "稲沢市民寄席　古今亭文菊独演会",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 14",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-15",
+      "date": "2027-01-23",
+      "weekday": "土",
+      "holiday_mark_on_pdf": false,
+      "hall": "中ホール",
+      "venues": [
+        "中ホール"
+      ],
+      "time": "14:00-16:00",
+      "title": "福祉映画会「父と僕の終わらない歌」",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 15",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-16",
+      "date": "2027-01-24",
+      "weekday": "日",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "19:00-",
+      "title": "月夜の音楽会Vol.32",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 16",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-17",
+      "date": "2027-01-29",
+      "weekday": "金",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "13:30-15:00",
+      "title": "なかよし（ＢＡＮストレッチサークル）",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 17",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-18",
+      "date": "2027-01-30",
+      "weekday": "土",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "10:00-11:30",
+      "title": "防災講演会いなざわ",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 18",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-19",
+      "date": "2027-01-30",
+      "weekday": "土",
+      "holiday_mark_on_pdf": false,
+      "hall": "小ホール",
+      "venues": [
+        "小ホール"
+      ],
+      "time": "14:00-",
+      "title": "鳴子を鳴らして踊ってみよう♪",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 19",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-20",
+      "date": "2027-01-31",
+      "weekday": "日",
+      "holiday_mark_on_pdf": false,
+      "hall": "大ホール",
+      "venues": [
+        "大ホール"
+      ],
+      "time": "10:00-15:00",
+      "title": "令和8年度　愛知県アンサンブルコンテスト西尾張地区大会",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 20",
+      "source_confirmed": true
+    },
+    {
+      "id": "schedule-01-21",
+      "date": "2027-01-31",
+      "weekday": "日",
+      "holiday_mark_on_pdf": false,
+      "hall": "中ホール",
+      "venues": [
+        "中ホール"
+      ],
+      "time": "10:00-15:00",
+      "title": "令和8年度　愛知県アンサンブルコンテスト西尾張地区大会",
+      "source_type": "city_schedule",
+      "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf",
+      "source_pdf_sha256": "42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1",
+      "source_row": "PDF page 1, month 1, row 21",
+      "source_confirmed": true
+    }
+  ]
+}

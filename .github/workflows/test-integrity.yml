@@ -33,6 +33,10 @@ jobs:
         run: node tests/test_manual_merge.cjs
       - name: Verified schedule regression tests
         run: node tests/test_verified_schedule.cjs
+      - name: Future verified schedule regression tests
+        run: node tests/test_future_schedule.cjs
+      - name: Future verified schedule offline cache tests
+        run: node tests/test_future_offline.cjs
       - name: Interrupted month-navigation regression tests
         run: node tests/test_month_animation.cjs
       - name: Calendar selection regression tests
@@ -47,7 +51,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m py_compile event_integrity.py update_events.py update_events_no_ocr.py jr_walking_web.py manage_manual_events.py
+          python -m py_compile event_integrity.py update_events.py update_events_no_ocr.py jr_walking_web.py manage_manual_events.py schedule_catalog.py
           python -m json.tool event-policy.json > /dev/null
           python - <<'PY'
           import re
@@ -99,9 +103,9 @@ jobs:
           required = {
               "index.html", "sw.js", "manifest.json",
               "icon-180.png", "icon-192.png", "icon-512.png",
-              "manual-events.js", "verified-schedule.js",
+              "manual-events.js", "verified-schedule.js", "verified-future-schedule.js",
               "events.json", "manual_events.json",
-              "verified_schedule.json", "event-policy.json",
+              "verified_schedule.json", "verified_schedule_2026_12_2027_01.json", "event-policy.json",
               "update-meta.json",
           }
           generated_theme_css = {"assets/css/style.css"}
@@ -122,7 +126,7 @@ jobs:
               if hashlib.sha256(original).digest() != hashlib.sha256(published).digest():
                   raise AssertionError(f"Published PWA asset changed: {name}")
           print(
-              "PASS: Jekyll 3 build output contains only 13 byte-identical "
-              "PWA assets plus expected generated theme CSS (14 files total)"
+              "PASS: Jekyll 3 build output contains only 15 byte-identical "
+              "PWA assets plus expected generated theme CSS (16 files total)"
           )
           PY

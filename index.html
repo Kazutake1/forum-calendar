@@ -345,12 +345,22 @@ loadAutoData().then(async () => {
     return;
   }
   const script = document.createElement('script');
-  script.src = './manual-events.js?v=937-r6';
+  script.src = './manual-events.js?v=937-r7';
   script.onload = async () => {
     await window.loadManualForumEvents();
     const verified = document.createElement('script');
-    verified.src = './verified-schedule.js?v=937-r6';
-    verified.onload = () => window.loadVerifiedForumSchedule();
+    verified.src = './verified-schedule.js?v=937-r7';
+    verified.onload = async () => {
+      await window.loadVerifiedForumSchedule();
+      const future = document.createElement('script');
+      future.src = './verified-future-schedule.js?v=937-r7';
+      future.onload = () => window.loadFutureForumSchedule();
+      future.onerror = () => {
+        const status = document.querySelector('#autoUpdated');
+        if (status) { status.classList.add('stale'); status.textContent += ' ・ 12月・1月予定表機能の読込失敗'; }
+      };
+      document.body.appendChild(future);
+    };
     verified.onerror = () => {
       const status = document.querySelector('#autoUpdated');
       if (status) { status.classList.add('stale'); status.textContent += ' ・ 確認済み予定表機能の読込失敗'; }
@@ -367,7 +377,7 @@ loadAutoData().then(async () => {
   document.body.appendChild(script);
 });
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js?v=937-r6',{updateViaCache:'none'});
+  navigator.serviceWorker.register('./sw.js?v=937-r7',{updateViaCache:'none'});
 }
 </script>
 </body></html>

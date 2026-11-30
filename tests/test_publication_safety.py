@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_ASSETS = (
     "index.html", "sw.js", "manifest.json", "icon-180.png",
     "icon-192.png", "icon-512.png", "manual-events.js",
-    "verified-schedule.js", "events.json", "manual_events.json",
-    "verified_schedule.json", "event-policy.json", "update-meta.json",
+    "verified-schedule.js", "verified-future-schedule.js", "events.json", "manual_events.json",
+    "verified_schedule.json", "verified_schedule_2026_12_2027_01.json", "event-policy.json", "update-meta.json",
 )
 TEXT_EXTENSIONS = frozenset({
     ".html", ".js", ".json", ".py", ".md", ".txt", ".yml", ".yaml",
