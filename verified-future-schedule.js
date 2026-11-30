@@ -87,6 +87,15 @@
         other.detail_review={status:'要確認',note,conflicting_source_url:SOURCE};
     };
     for(const event of verified){
+      // Re-running an overlay must never create a duplicate confirmed row.
+      const priorIndex=untouched.findIndex(e=>e.id===event.id);
+      if(priorIndex!==-1){
+        const prior=untouched[priorIndex];
+        if(prior.source_pdf_sha256!==SHA)
+          throw new Error('既存の確認済み予定表IDに異なる原本が登録されています');
+        accepted.push(untouched.splice(priorIndex,1)[0]);
+        continue;
+      }
       const map=known[event.id];
       let matches=[];
       if(map){

@@ -45,6 +45,11 @@ assert.equal(all.filter(x=>x.date==='2027-01-31').length,2);
 assert.equal(all.filter(x=>x.date==='2026-12-12').length,3);
 assert.equal(all.filter(x=>x.date==='2026-12-15').length,3);
 
+const replay=ctx.window.mergeFutureForumSchedule(all,future);
+assert.equal(replay.length,all.length,'repeated loading must never add duplicate events');
+assert.equal(replay.filter(x=>/^schedule-(12|01)-/.test(x.id||'')).length,45);
+assert.deepEqual(replay.map(x=>x.id),all.map(x=>x.id));
+
 const snapshot=JSON.stringify({auto,manual,old,future});
 assert.equal(JSON.stringify({auto:read('events.json'),manual:read('manual_events.json'),
   old:read('verified_schedule.json'),future:read('verified_schedule_2026_12_2027_01.json')}),snapshot);
