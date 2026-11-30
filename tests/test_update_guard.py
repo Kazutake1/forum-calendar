@@ -332,6 +332,82 @@ class UpdateSafetyTests(unittest.TestCase):
         self.assertEqual(again, updated)
         self.assertEqual(followup, [])
 
+    def test_current_official_guide_supersedes_two_reviewed_2027_entries(self):
+        """No duplicate, no price loss, and no repeat changes on daily runs."""
+        official = "https://www.city.inazawa.aichi.jp/ica/0000002507.html"
+        originals = [
+            {
+                "date": "2027-02-27", "hall": "中ホール",
+                "venues": ["中ホール"], "time": "14:00〜",
+                "title": "音楽家の集い Vol.115 パクスコーラス モーツァルト／レクイエム",
+                "price": "1,000円"
+            },
+            {
+                "date": "2027-03-22", "hall": "大ホール",
+                "venues": ["大ホール"], "time": "",
+                "title": "ワンコインコンサートスペシャル 音楽三昧「ドイツ編」",
+                "price": "1,000円"
+            },
+            {"date": "2027-03-22", "hall": "中ホール",
+             "title": "別の会場の催事", "time": "14:00〜", "price": "2,000円"}
+        ]
+        html = """
+          <html><body>
+            <h2>【財団主催事業】音楽家の集い2026「モーツァルト レクイエムニ短調K.626」</h2>
+            <h3>開催日</h3><p>令和9年2月27日（土曜日）</p>
+            <h3>時間</h3><p>午後2時（開場：午後1時30分）</p>
+            <h3>開催場所</h3><p>中ホール</p>
+            <h2>【財団主催事業】ワンコインコンサートスペシャル「音楽三昧」～ドイツ編～（12/4発売開始）</h2>
+            <h3>開催日</h3><p>令和9年3月22日（月曜日・祝日）</p>
+            <h3>時間</h3><p>午後2時（開場：午後1時30分）</p>
+            <h3>開催場所</h3><p>大ホール</p>
+          </body></html>
+        """
+        response = type("Response", (), {"text": html})()
+        with patch("update_events.get", return_value=response):
+            candidates = parse_event_guide(official)
+        self.assertEqual(len(candidates), 2)
+        self.assertTrue(all(x["source_type"] == "city_event_guide"
+                            and x["source_verified"] for x in candidates))
+        updated, accepted, held = reconcile_official_guide(
+            originals, candidates, [], [], "2026-12-01T00:00:00+00:00")
+        self.assertEqual(len(updated), 3)
+        self.assertEqual(len(accepted), 2)
+        self.assertEqual(held, [])
+        for old, new in zip(originals[:2], updated[:2]):
+            self.assertEqual(new["title"], candidates[updated.index(new)]["title"])
+            self.assertEqual(new["time"], "14:00〜")
+            self.assertEqual(new["price"], "1,000円")
+            self.assertEqual(new["previous_titles"], [old["title"]])
+            self.assertEqual(new["source_url"], official)
+            self.assertEqual(new["source_type"], "city_event_guide")
+            self.assertEqual(new["field_sources"]["time"]["source_url"], official)
+            self.assertTrue(any(change["field"] == "title" for change in new["official_change_history"]))
+        self.assertEqual(updated[2], originals[2])
+        self.assertEqual(
+            [change["field"] for change in updated[1]["official_change_history"]],
+            ["title", "time"])
+        again, _, review_again = reconcile_official_guide(
+            updated, candidates, [], [], "2026-12-02T00:00:00+00:00")
+        self.assertEqual(again, updated)
+        self.assertEqual(review_again, [])
+
+    def test_reviewed_guide_identity_never_matches_unrelated_performance(self):
+        official = "https://www.city.inazawa.aichi.jp/ica/0000002507.html"
+        contender = {
+            "date": "2027-02-27", "hall": "中ホール",
+            "title": "音楽家の集い2026「モーツァルト レクイエムニ短調K.626」",
+            "time": "14:00〜", "source_type": "city_event_guide",
+            "source_url": official, "source_verified": True,
+            "verified_fields": ["date", "title", "hall", "time"]
+        }
+        unrelated = dict(contender, title="別の団体による無関係な公演")
+        updated, accepted, held = reconcile_official_guide(
+            [unrelated], [contender])
+        self.assertEqual(updated, [unrelated])
+        self.assertEqual(accepted, [])
+        self.assertEqual(len(held), 1)
+
     def test_guide_conflicts_record_proof_without_overwriting(self):
         source_url = "https://www.city.inazawa.aichi.jp/ica/0000002507.html"
         old = {"date": "2027-03-22", "hall": "大ホール",
