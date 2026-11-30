@@ -689,13 +689,14 @@ def main():
     try:
         catalog=find_schedule_pdfs(schedule_page)
         locked=verified_schedule_locks()
+        locked_months=set(locked)
         covered_locked=set()
         for source in catalog:
             months=set(source["months"])
             entry={"months":source["months"],"label":clean(source["label"],160),
                    "source_url":source["source_url"]}
-            protected=months & locked
-            pending=months - locked
+            protected=months & locked_months
+            pending=months - locked_months
             expected_values={locked[m] for m in protected}
             if (protected and pending) or len(expected_values)>1:
                 # A file claiming both protected and new months is ambiguous.
@@ -776,9 +777,9 @@ def main():
                              ", ".join(source["months"])+
                              "（既存データ保持）")
             schedule_pdf_periods.append(entry)
-        if locked and covered_locked != locked:
+        if locked and covered_locked != locked_months:
             notes.append("旧版の確認済み催事予定表は取得できない月も保護します: "+
-                         ", ".join(sorted(locked-covered_locked)))
+                         ", ".join(sorted(locked_months-covered_locked)))
     except Exception as error:
         notes.append("催事予定表確認失敗: "+clean(error,180))
     try:
