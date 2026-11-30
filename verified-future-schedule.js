@@ -1,0 +1,192 @@
+/* Second, visually checked official PDF period. The original 58 remain intact. */
+(() => {
+  'use strict';
+  const SOURCE = 'https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf';
+  const SHA = '42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1';
+  const JSON_PATH = './verified_schedule_2026_12_2027_01.json';
+  const HALLS = new Set(['大ホール','中ホール','小ホール']);
+  const SOURCES = window.FORUM_EVENT_SOURCES;
+  if (!SOURCES || typeof SOURCES.sourceRank !== 'function' ||
+      typeof SOURCES.timeParts !== 'function') {
+    throw new Error('確認済み予定表に必要な出典判定がありません');
+  }
+  const hasOwn = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
+  const known = Object.freeze({
+    'schedule-12-10': {title:'劇団四季「コーラスライン」'},
+    'schedule-01-05': {title:'音楽家の集いVol.114「尾髙詩音里＆新庄龍馬デュオリサイタル」'},
+    'schedule-01-10': {id:'manual-20270117-ochiai-mori-talkshow'},
+    'schedule-01-14': {title:'古今亭文菊独演会'}
+  });
+  const normalized = text => String(text || '').normalize('NFKC')
+    .replace(/[\s「」『』～〜ー・\/／\-]/g,'').toLowerCase();
+  const starts = text => SOURCES.timeParts(String(text||'')).starts;
+  const sameStart = (a,b) => {
+    const x=starts(a),y=starts(b);
+    return x.length===1 && y.length===1 && x[0]===y[0];
+  };
+  const validDate = text => {
+    if (!/^20\d{2}-\d{2}-\d{2}$/.test(String(text))) return false;
+    const date=new Date(text+'T00:00:00Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10)===text;
+  };
+  function validate(data) {
+    if (!data || data.schema_version!==1 ||
+        data.source_pdf_sha256!==SHA || data.source_url!==SOURCE ||
+        !Array.isArray(data.months) ||
+        data.months.join(',')!=='2026-12,2027-01' ||
+        !Array.isArray(data.events) || data.events.length!==45) {
+      throw new Error('12月・1月予定表の原本を確認できません');
+    }
+    const seen=new Set(),slots=new Set();
+    let dec=0,jan=0;
+    for (const event of data.events) {
+      if (!event || typeof event!=='object' ||
+          !/^schedule-(12|01)-\d{2}$/.test(event.id) || seen.has(event.id) ||
+          !validDate(event.date) ||
+          !/^(2026-12|2027-01)-\d{2}$/.test(event.date) ||
+          !HALLS.has(event.hall) || !Array.isArray(event.venues) ||
+          event.venues.length!==1 || event.venues[0]!==event.hall ||
+          typeof event.title!=='string' || !event.title.trim() ||
+          typeof event.time!=='string' ||
+          event.source_type!=='city_schedule' || event.source_confirmed!==true ||
+          event.source_pdf_sha256!==SHA || event.source_url!==SOURCE ||
+          typeof event.source_row!=='string' ||
+          !/^PDF page 1, month (12|1), row \d+$/.test(event.source_row)) {
+        throw new Error('12月・1月予定表の行が不正です');
+      }
+      const month=event.date.slice(5,7);
+      const number=parseInt(event.id.slice(-2),10);
+      const expectedMonth=month==='12'?'12':'01';
+      const expectedRow='PDF page 1, month '+(month==='12'?'12':'1')+', row '+number;
+      if (event.id.slice(9,11)!==expectedMonth || event.source_row!==expectedRow)
+        throw new Error('12月・1月予定表の行番号が一致しません');
+      const slot=[event.date,event.hall,event.title,event.time].join('|');
+      if (slots.has(slot)) throw new Error('予定表の同一公演が重複しています');
+      slots.add(slot);
+      seen.add(event.id);
+      if(month==='12')dec++;else jan++;
+    }
+    if(dec!==24||jan!==21 ||
+       !Array.from({length:24},(_,i)=>'schedule-12-'+String(i+1).padStart(2,'0')).every(x=>seen.has(x)) ||
+       !Array.from({length:21},(_,i)=>'schedule-01-'+String(i+1).padStart(2,'0')).every(x=>seen.has(x))) {
+      throw new Error('確認済みの月別件数と行番号が一致しません');
+    }
+    return data.events;
+  }
+
+  function merge(existing,data) {
+    if(!Array.isArray(existing))throw new Error('既存イベントを確認できません');
+    const verified=validate(data).map(e=>({...e}));
+    const untouched=existing.map(e=>({...e}));
+    const accepted=[],warnings=[];
+    const conflict=(source,other,note)=>{
+      warnings.push(source.id);
+      source.detail_review={status:'要確認',note,
+        conflicting_source_url:other?.official_url||other?.source_url||''};
+      if(other && !other.detail_review)
+        other.detail_review={status:'要確認',note,conflicting_source_url:SOURCE};
+    };
+    for(const event of verified){
+      const map=known[event.id];
+      let matches=[];
+      if(map){
+        matches=untouched.map((e,i)=>({e,i})).filter(({e})=>
+          e.date===event.date && e.hall===event.hall &&
+          (map.id ? e.id===map.id :
+            (!e.id && (e.title===map.title ||
+                        (Array.isArray(e.previous_titles) && e.previous_titles.includes(map.title))))));
+      }else{
+        matches=untouched.map((e,i)=>({e,i})).filter(({e})=>
+          e.date===event.date && e.hall===event.hall &&
+          normalized(e.title)===normalized(event.title) &&
+          sameStart(e.time,event.time));
+      }
+      if(matches.length>1 || (map && matches.length!==1)){
+        conflict(event,matches[0]?.e,'確認済み催事予定表と既存公演の同一性を一意に確認できません。');
+        accepted.push(event);
+        continue;
+      }
+      if(matches.length===1){
+        const {e:prior,i}=matches[0];
+        if (!sameStart(prior.time,event.time)){
+          conflict(event,prior,'催事予定表と既存の公演時刻に食い違いがあります。');
+          accepted.push(event);
+          continue;
+        }
+        const scheduleProof={...event,source_verified:true,
+                             verified_fields:['date','title','hall','time']};
+        const strongerTitle=SOURCES.sourceRank(prior,'title')>
+                            SOURCES.sourceRank(scheduleProof,'title');
+        const strongerTime=SOURCES.sourceRank(prior,'time')>
+                           SOURCES.sourceRank(scheduleProof,'time');
+        const merged={...event};
+        // Preserve metadata not represented in the image-only schedule.
+        for(const [key,value] of Object.entries(prior)){
+          if(!hasOwn(merged,key))merged[key]=value;
+        }
+        if(strongerTitle)merged.title=prior.title;
+        if(strongerTime)merged.time=prior.time;
+        if(strongerTitle||strongerTime){
+          merged.source_type=prior.source_type;
+          merged.source_url=prior.source_url;
+          if(prior.source_verified===true)merged.source_verified=true;
+          if(Array.isArray(prior.verified_fields))
+            merged.verified_fields=[...prior.verified_fields];
+        }
+        // Official start time has priority; supplement only the missing end
+        // from the schedule, keeping its own separate provenance.
+        const end=String(event.time).match(/-\s*(\d{1,2}:\d{2})\s*$/)?.[1];
+        if(strongerTime && end && !/終演|終了|\d{1,2}:\d{2}\s*[-〜～]\s*\d{1,2}:\d{2}/.test(prior.time)){
+          merged.time=prior.time+'（終演'+end+'）';
+          merged.time_supplement={end_time:end,source_type:'city_schedule',
+                                 source_url:SOURCE,verified:true};
+        }
+        merged.id=event.id;
+        merged.source_confirmed=true;
+        merged.schedule_source_url=SOURCE;
+        merged.schedule_pdf_sha256=SHA;
+        merged.schedule_row=event.source_row;
+        if(merged.title!==event.title)merged.schedule_title=event.title;
+        if(merged.time!==event.time)merged.schedule_time=event.time;
+        untouched.splice(i,1);
+        accepted.push(merged);
+        continue;
+      }
+      // A different performance may legitimately occupy the same hall/day.
+      // Never erase it merely because the stage and day coincide.
+      const nearby=untouched.filter(e=>e.date===event.date&&e.hall===event.hall);
+      if(nearby.length && nearby.some(e=>sameStart(e.time,event.time)))
+        conflict(event,nearby[0],'同日・同会場・同時刻の別名催事を確認してください。');
+      accepted.push(event);
+    }
+    const combined=untouched.concat(accepted);
+    const oldWarnings=Array.isArray(existing.reviewWarnings)?existing.reviewWarnings:[];
+    Object.defineProperty(combined,'reviewWarnings',{value:[...new Set([...oldWarnings,...warnings])]});
+    return combined;
+  }
+  window.mergeFutureForumSchedule=merge;
+  window.loadFutureForumSchedule=async()=>{
+    const status=document.querySelector('#autoUpdated');
+    try{
+      const response=await fetch(JSON_PATH+'?ts='+Date.now(),{cache:'no-store'});
+      if(!response.ok)throw new Error('HTTP '+response.status);
+      const data=await response.json();
+      const updated=window.applyForumEventOverlay(current=>merge(current,data));
+      if(updated.reviewWarnings.length && status){
+        status.classList.add('stale');
+        status.textContent+=' ・ 12月・1月催事の照合要確認：'+updated.reviewWarnings.length+'件';
+      }
+      if(response.headers?.get('X-Forum-Future-Cache')==='stale'&&status){
+        status.classList.add('stale');
+        status.textContent+=' ・ 12月・1月催事：保存済みデータを表示';
+      }
+    }catch(error){
+      console.error('12月・1月催事予定表の読み込みに失敗しました',error);
+      if(status){
+        status.classList.add('stale');
+        status.textContent+=' ・ 12月・1月催事予定表の読込失敗（'+
+          String(error?.message||'原因不明').slice(0,100)+'）';
+      }
+    }
+  };
+})();
