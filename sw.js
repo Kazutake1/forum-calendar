@@ -1,4 +1,4 @@
-const CACHE='forum-calendar-v9-3-7-r7';
+const CACHE='forum-calendar-v9-3-7-r8';
 const AUTO_DATA='./events.json';
 const POLICY_DATA='./event-policy.json';
 const MANUAL_DATA='./manual_events.json';
@@ -24,6 +24,8 @@ const validAutoData=data=>Array.isArray(data)&&data.length>0&&data.every(event=>
   event&&typeof event==='object'&&!Array.isArray(event)&&validDate(event.date)&&
   typeof event.title==='string'&&event.title.trim().length>=2&&
   typeof event.hall==='string'&&Boolean(event.hall.trim())&&
+  (event.time===undefined||typeof event.time==='string')&&
+  (event.price===undefined||typeof event.price==='string')&&
   (event.venues===undefined||(Array.isArray(event.venues)&&event.venues.every(v=>typeof v==='string'&&Boolean(v.trim()))))
 );
 const uniqueNonEmptyStrings=values=>Array.isArray(values)&&values.length>0&&
