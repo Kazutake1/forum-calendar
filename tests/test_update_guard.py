@@ -570,6 +570,11 @@ class UpdateSafetyTests(unittest.TestCase):
             self.assertEqual(len(updated), 1)
             self.assertEqual(updated[0]["time"], "15:00〜")
             self.assertEqual(updated[0]["price"], "既存料金")
+            replay, accepted_again, review_again = reconcile_official_guide(
+                updated, [candidate], [], [schedule])
+            self.assertEqual(replay, updated)
+            self.assertEqual(len(accepted_again), 1)
+            self.assertEqual(review_again, [])
             other = dict(schedule, id="unrelated", title="無関係な別公演")
             updated, accepted, review = reconcile_official_guide([current], [candidate], [], [schedule,other])
             self.assertEqual(updated, [current])
