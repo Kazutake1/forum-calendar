@@ -383,6 +383,38 @@ def _reviewed_guide_identity(saved, candidate):
     return False
 
 
+# Explicitly reviewed aliases for the second PDF period. The schedule ID
+# alone is not sufficient: require the reviewed date, venue and both titles.
+FUTURE_GUIDE_IDENTITIES = (
+    ("schedule-01-14", "2027-01-23", "小ホール",
+     "稲沢市民寄席　古今亭文菊独演会", "古今亭文菊独演会"),
+)
+
+
+def _verified_guide_identity(row, current, candidate):
+    if str(row.get("date", "")).startswith(("2026-12", "2027-01")):
+        # An old auto-record alias cannot certify a different schedule row.
+        if same_performance(row, candidate):
+            return True
+        return any(
+            row.get("id") == identity and row.get("date") == day
+            and candidate.get("date") == day and row.get("hall") == hall
+            and candidate.get("hall") == hall
+            and normalize_title(row.get("title")) == normalize_title(scheduled)
+            and normalize_title(candidate.get("title")) == normalize_title(official)
+            for identity, day, hall, scheduled, official in FUTURE_GUIDE_IDENTITIES
+        ) or (
+            row.get("date") == candidate.get("date")
+            and row.get("hall") == candidate.get("hall")
+            and normalize_title(row.get("title")) == normalize_title(candidate.get("title"))
+            and same_performance(row, current)
+        )
+    # Preserve the existing, already-reviewed October/November behavior.
+    return (same_performance(row, candidate)
+            or _reviewed_guide_identity(current, candidate)
+            or normalize_title(row.get("title")) == normalize_title(candidate["title"]))
+
+
 def reconcile_official_guide(saved, candidates, manual=(), verified=(), checked_at=""):
     """Apply newer confirmed official guide fields only to proven event identities.
 
@@ -463,9 +495,7 @@ def reconcile_official_guide(saved, candidates, manual=(), verified=(), checked_
                 hold(candidate, "手動イベントとの同一性を確認できません", manual_slot)
                 continue
             if verified_slot and not all(
-                same_performance(row, candidate)
-                or _reviewed_guide_identity(current, candidate)
-                or normalize_title(row.get("title")) == normalize_title(candidate["title"])
+                _verified_guide_identity(row, current, candidate)
                 for row in verified_slot
             ):
                 hold(candidate, "照合済み予定表との同一性を確認できません", verified_slot)
@@ -515,7 +545,7 @@ def reconcile_official_guide(saved, candidates, manual=(), verified=(), checked_
                 hold(candidate, "手動・照合済み予定表との重複を確認できません",
                      manual_slot + verified_slot)
                 continue
-            # No same-slot record in any of the three protected data sources.
+            # No same-slot record in the protected data sources.
             updated.append(dict(candidate))
             accepted.append(candidate)
     return updated, accepted, review
@@ -659,6 +689,34 @@ def verified_schedule_locks():
     return locked
 
 
+def load_verified_guide_rows():
+    """Load both protected schedule periods before reconciling the city guide.
+
+    Missing or malformed verified input must not be interpreted as an empty
+    period. Keep the independent schedule JSON files unchanged.
+    """
+    paths = ("verified_schedule.json", "verified_schedule_2026_12_2027_01.json")
+    for name in paths:
+        if not (ROOT / name).is_file():
+            raise ValueError("照合済み予定表がありません: " + name)
+    locks = verified_schedule_locks()
+    if set(locks) != {"2026-10", "2026-11", "2026-12", "2027-01"}:
+        raise ValueError("照合済み予定表の対象月が不正です")
+    rows = []
+    for name in paths:
+        data = json.loads((ROOT / name).read_text(encoding="utf-8"))
+        period = data["events"]
+        if not isinstance(period, list) or any(
+            not isinstance(e, dict) or not valid_date(e.get("date"))
+            or e.get("hall") not in HALLS or not isinstance(e.get("title"), str)
+            or not e["title"].strip() or e.get("source_confirmed") is not True
+            for e in period
+        ):
+            raise ValueError("照合済み予定表のイベント形式が不正です")
+        rows.extend(period)
+    return rows
+
+
 def main():
     old=dedupe(load_required_events(EVENTS_FILE)); old=[e for e in old if not is_stale_event_guide_notice(e)]; old_meta=load_json(META_FILE,{}); run_at=now_iso(); notes=[]; guide=[]; schedule=[]; park=[]; jr_walk=[]; schedule_trusted=False; target_yms=set(); source_success=False; forum_success=False; park_success=False; jr_success=False
     previous_urls=old_meta.get("resolved_urls") or {}; event_guide_pref=previous_urls.get("events") or DEFAULT_EVENT_GUIDE; schedule_page_pref=previous_urls.get("schedule") or DEFAULT_SCHEDULE_PAGE; event_guide=event_guide_pref; schedule_page=schedule_page_pref
@@ -670,7 +728,7 @@ def main():
     try:
         candidates=parse_event_guide(event_guide)
         manual=json.loads((ROOT / "manual_events.json").read_text(encoding="utf-8"))
-        verified=json.loads((ROOT / "verified_schedule.json").read_text(encoding="utf-8"))["events"]
+        verified=load_verified_guide_rows()
         if not isinstance(manual,list) or not isinstance(verified,list):
             raise ValueError("既存の手動・照合済みイベントを確認できません")
         old,guide,guide_reviews=reconcile_official_guide(
