@@ -1073,10 +1073,52 @@
     "date": "2027-02-27",
     "hall": "中ホール",
     "time": "14:00〜",
-    "title": "音楽家の集い Vol.115 パクスコーラス モーツァルト／レクイエム",
+    "title": "音楽家の集い2026「モーツァルト レクイエムニ短調K.626」",
     "price": "1,000円",
     "venues": [
       "中ホール"
+    ],
+    "source": "event_guide",
+    "source_type": "city_event_guide",
+    "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+    "source_verified": true,
+    "verified_fields": [
+      "date",
+      "title",
+      "hall",
+      "time"
+    ],
+    "field_sources": {
+      "title": {
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "verified": true,
+        "event_specific": false
+      },
+      "hall": {
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "verified": true,
+        "event_specific": false
+      },
+      "time": {
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "verified": true,
+        "event_specific": false
+      }
+    },
+    "previous_titles": [
+      "音楽家の集い Vol.115 パクスコーラス モーツァルト／レクイエム"
+    ],
+    "official_change_history": [
+      {
+        "field": "title",
+        "previous": "音楽家の集い Vol.115 パクスコーラス モーツァルト／レクイエム",
+        "official": "音楽家の集い2026「モーツァルト レクイエムニ短調K.626」",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "checked_at": "2026-12-01T10:56:06+00:00"
+      }
     ]
   },
   {
@@ -1112,11 +1154,60 @@
   {
     "date": "2027-03-22",
     "hall": "大ホール",
-    "time": "",
-    "title": "ワンコインコンサートスペシャル 音楽三昧「ドイツ編」",
+    "time": "14:00〜",
+    "title": "ワンコインコンサートスペシャル「音楽三昧」～ドイツ編～",
     "price": "1,000円",
     "venues": [
       "大ホール"
+    ],
+    "source": "event_guide",
+    "source_type": "city_event_guide",
+    "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+    "source_verified": true,
+    "verified_fields": [
+      "date",
+      "title",
+      "hall",
+      "time"
+    ],
+    "field_sources": {
+      "title": {
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "verified": true,
+        "event_specific": false
+      },
+      "hall": {
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "verified": true,
+        "event_specific": false
+      },
+      "time": {
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "verified": true,
+        "event_specific": false
+      }
+    },
+    "previous_titles": [
+      "ワンコインコンサートスペシャル 音楽三昧「ドイツ編」"
+    ],
+    "official_change_history": [
+      {
+        "field": "title",
+        "previous": "ワンコインコンサートスペシャル 音楽三昧「ドイツ編」",
+        "official": "ワンコインコンサートスペシャル「音楽三昧」～ドイツ編～",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "checked_at": "2026-12-01T10:56:06+00:00"
+      },
+      {
+        "field": "time",
+        "previous": "",
+        "official": "14:00〜",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "checked_at": "2026-12-01T10:56:06+00:00"
+      }
     ]
   }
 ]
