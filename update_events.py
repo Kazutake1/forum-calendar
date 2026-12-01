@@ -408,11 +408,6 @@ def _verified_guide_identity(row, current, candidate):
             and normalize_title(row.get("title")) == normalize_title(scheduled)
             and normalize_title(candidate.get("title")) == normalize_title(official)
             for identity, day, hall, scheduled, official in FUTURE_GUIDE_IDENTITIES
-        ) or (
-            row.get("date") == candidate.get("date")
-            and row.get("hall") == candidate.get("hall")
-            and normalize_title(row.get("title")) == normalize_title(candidate.get("title"))
-            and same_performance(row, current)
         )
     # Preserve the existing, already-reviewed October/November behavior.
     return (same_performance(row, candidate)
