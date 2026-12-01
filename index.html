@@ -109,7 +109,32 @@ function japaneseHolidayKeys(year){
 function isJapaneseHoliday(y,m,d){return japaneseHolidayKeys(y).has(key(y,m,d))}
 const cls=h=>h==='大ホール'?'large':h==='中ホール'?'mid':h==='小ホール'?'small':h==='文化の丘公園'?'park':h==='JR稲沢駅'?'jr':'other';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const safeHref=v=>{try{const u=new URL(String(v||''),location.href);return ['https:','http:'].includes(u.protocol)?u.href:'#'}catch(e){return '#'}};
+// Validate before the first service worker controls the page.
+const validDate=value=>{
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+  const date=new Date(value+'T00:00:00Z');
+  return !Number.isNaN(date.getTime())&&date.toISOString().slice(0,10)===value;
+};
+const validAutoData=data=>Array.isArray(data)&&data.length>0&&data.every(event=>
+  event&&typeof event==='object'&&!Array.isArray(event)&&validDate(event.date)&&
+  typeof event.title==='string'&&event.title.trim().length>=2&&
+  typeof event.hall==='string'&&Boolean(event.hall.trim())&&
+  (event.time===undefined||typeof event.time==='string')&&
+  (event.price===undefined||typeof event.price==='string')&&
+  (event.venues===undefined||(Array.isArray(event.venues)&&event.venues.every(v=>typeof v==='string'&&Boolean(v.trim()))))
+);
+const safeHref=v=>{
+  if(typeof v!=='string'||!/^https:\/\//i.test(v.trim())||/[\u0000-\u001f\u007f]/.test(v))return '#';
+  try{
+    const u=new URL(v);
+    return u.protocol==='https:'&&u.hostname&&!u.username&&!u.password&&!u.port?u.href:'#';
+  }catch(_){return '#';}
+};
+const safeCityHref=v=>{
+  const href=safeHref(v);
+  if(href==='#')return '';
+  return new URL(href).hostname==='www.city.inazawa.aichi.jp'?href:'';
+};
 const venuesOf=e=>Array.isArray(e.venues)&&e.venues.length?e.venues:[e.hall].filter(Boolean);
 const badges=e=>venuesOf(e).map(h=>`<span class="badge ${cls(h)}">${esc(h)}</span>`).join('');
 const primaryVenue=e=>venuesOf(e)[0]||'その他';
@@ -148,7 +173,7 @@ function detailHallRank(e){const vs=venuesOf(e);return vs.includes('大ホール
 function detailsHTML(es){return es.length?es.slice().sort((a,b)=>detailHallRank(a)-detailHallRank(b)).map(e=>{const li=linkInfo(e),vs=venuesOf(e),hasHall=vs.some(v=>['大ホール','中ホール','小ホール'].includes(v));return `<div class="item"><div class="title">${esc(e.title)}</div><div class="meta">${badges(e)}${e.time?`<br>時間：${esc(e.time)}`:''}${e.detail_price_confirmed===true&&e.price?`<br>料金：${esc(e.price)}`:''}${e.detail_review?.status==='要確認'?`<br><strong>要確認</strong>：${esc(e.detail_review.note||'公式資料との食い違いがあります。')}${e.detail_review.conflicting_source_url?` <a href="${esc(safeHref(e.detail_review.conflicting_source_url))}" target="_blank" rel="noopener">異なる記載の出典</a>`:''}`:''}</div><div class="actions"><a class="linkBtn" href="${esc(safeHref(li.url))}" target="_blank" rel="noopener">${esc(li.label)}</a><a class="linkBtn" href="${esc(safeHref(googleUrl(e)))}" target="_blank" rel="noopener">Googleで検索</a>${e.ticket_info_url?`<a class="linkBtn" href="${esc(safeHref(e.ticket_info_url))}" target="_blank" rel="noopener">チケット情報</a>`:''}</div></div>`}).join(''):'<div class="meta">該当する公開イベントはありません。</div>'}
 function showDate(k){selected=k;const es=eventsForDate(k);dt.textContent=dateJP(k);hint.textContent=`${es.length}件`;det.innerHTML=detailsHTML(es);renderCalendar()}
 function renderCalendar(){const y=view.getFullYear(),m=view.getMonth();ml.textContent=`${y}年 ${m+1}月`;cal.innerHTML=['日','月','火','水','木','金','土'].map((x,i)=>`<div class="dow${i===0?' sunday':i===6?' saturday':''}">${x}</div>`).join('');const grouped=groupEventsByDate(selectVisibleEvents(EVENTS,filter,query));const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();for(let i=0;i<first;i++){const x=document.createElement('div');x.className='day blank';cal.appendChild(x)}for(let d=1;d<=days;d++){const k=key(y,m,d),es=grouped.get(k)||[],b=document.createElement('button'),weekday=new Date(y,m,d).getDay();b.type='button';b.className='day';if(weekday===0)b.classList.add('sunday');else if(weekday===6)b.classList.add('saturday');if(isJapaneseHoliday(y,m,d))b.classList.add('holiday');const n=new Date();if(n.getFullYear()===y&&n.getMonth()===m&&n.getDate()===d)b.classList.add('today');if(selected===k)b.classList.add('selected');b.innerHTML=`<div class="num">${d}</div>`+es.slice(0,3).map(e=>`<div class="ev ${cls(primaryVenue(e))}">${esc(e.title)}</div>`).join('')+(es.length>3?`<div class="ev">+${es.length-3}件</div>`:'');b.onclick=()=>showDate(k);cal.appendChild(b)}}
-function renderList(){const es=selectVisibleEvents(EVENTS,filter,query).sort((a,b)=>a.date.localeCompare(b.date)||String(a.time ?? '').localeCompare(String(b.time ?? '')));$('#resultCount').textContent=`${es.length}件`;$('#eventList').innerHTML=es.length?es.map(e=>`<div class="eventCard"><button type="button" data-date="${e.date}"><div class="dateLine">${dateJP(e.date)}${e.time?' ・ '+esc(e.time):''}</div><div class="title">${esc(e.title)}</div><div class="meta">${badges(e)}</div></button></div>`).join(''):'<div class="eventCard"><div class="meta">条件に一致するイベントはありません。</div></div>';$$('#eventList button[data-date]').forEach(b=>b.onclick=()=>{const p=b.dataset.date.split('-').map(Number);view=new Date(p[0],p[1]-1,1);switchTab('calendar');showDate(b.dataset.date);if(!(window.matchMedia&&window.matchMedia('(min-width:900px) and (orientation:landscape)').matches))setTimeout(()=>document.querySelector('.detail').scrollIntoView({behavior:'smooth',block:'start'}),50)})}
+function renderList(){const es=selectVisibleEvents(EVENTS,filter,query).sort((a,b)=>a.date.localeCompare(b.date)||String(a.time ?? '').localeCompare(String(b.time ?? '')));$('#resultCount').textContent=`${es.length}件`;$('#eventList').innerHTML=es.length?es.map(e=>`<div class="eventCard"><button type="button" data-date="${esc(e.date)}"><div class="dateLine">${dateJP(e.date)}${e.time?' ・ '+esc(e.time):''}</div><div class="title">${esc(e.title)}</div><div class="meta">${badges(e)}</div></button></div>`).join(''):'<div class="eventCard"><div class="meta">条件に一致するイベントはありません。</div></div>';$$('#eventList button[data-date]').forEach(b=>b.onclick=()=>{const p=b.dataset.date.split('-').map(Number);view=new Date(p[0],p[1]-1,1);switchTab('calendar');showDate(b.dataset.date);if(!(window.matchMedia&&window.matchMedia('(min-width:900px) and (orientation:landscape)').matches))setTimeout(()=>document.querySelector('.detail').scrollIntoView({behavior:'smooth',block:'start'}),50)})}
 function refresh(){renderCalendar();renderList();if(selected){const es=eventsForDate(selected);hint.textContent=`${es.length}件`;det.innerHTML=detailsHTML(es)}}
 // Centralize overlay commit and restoration; loaders do not own UI state.
 function applyForumEventOverlay(transform){const before=EVENTS;const next=transform(before);if(!Array.isArray(next))throw new Error('イベント統合結果が不正です');EVENTS=next;try{refresh()}catch(error){EVENTS=before;try{refresh()}catch(restoreError){console.error('元のイベント表示を復旧できません',restoreError)}throw error}return next}
@@ -264,7 +289,7 @@ async function loadAutoData(){
     fetch('./events.json?ts='+Date.now(),{cache:'no-store'}).then(async r=>{
       if(!r.ok)throw new Error(`events.json: HTTP ${r.status}`);
       const data=await r.json();
-      if(!Array.isArray(data)||!data.length)throw new Error('events.json: イベント配列が空または不正です');
+      if(!validAutoData(data))throw new Error('events.json: イベント配列が空または不正です');
       return {data,usingCache:Boolean(r.headers&&r.headers.get&&r.headers.get('X-Forum-Events-Cache')==='stale')};
     }),
     fetch('./update-meta.json?ts='+Date.now(),{cache:'no-store'}).then(async r=>{
@@ -274,7 +299,7 @@ async function loadAutoData(){
   ]);
 
   let eventsLoaded=false,eventsUsingCache=false;
-  if(eventsResult.status==='fulfilled'&&Array.isArray(eventsResult.value.data)&&eventsResult.value.data.length){
+  if(eventsResult.status==='fulfilled'&&validAutoData(eventsResult.value.data)){
     EVENTS=eventsResult.value.data;
     eventsLoaded=true;
     eventsUsingCache=eventsResult.value.usingCache;
@@ -288,8 +313,8 @@ async function loadAutoData(){
       const when=meta.updated_at_jst||meta.updated_at||'';
       const count=eventsLoaded?(meta.event_count||EVENTS.length):EVENTS.length;
       if(meta.resolved_urls){
-        if(meta.resolved_urls.events)URLS.events=meta.resolved_urls.events;
-        if(meta.resolved_urls.schedule)URLS.schedule=meta.resolved_urls.schedule;
+        URLS.events=safeCityHref(meta.resolved_urls.events)||URLS.events;
+        URLS.schedule=safeCityHref(meta.resolved_urls.schedule)||URLS.schedule;
         const oe=document.querySelector('#officialEventsLink');
         const os=document.querySelector('#officialScheduleLink');
         if(oe)oe.href=URLS.events;
@@ -345,15 +370,15 @@ loadAutoData().then(async () => {
     return;
   }
   const script = document.createElement('script');
-  script.src = './manual-events.js?v=937-r7';
+  script.src = './manual-events.js?v=937-r8';
   script.onload = async () => {
     await window.loadManualForumEvents();
     const verified = document.createElement('script');
-    verified.src = './verified-schedule.js?v=937-r7';
+    verified.src = './verified-schedule.js?v=937-r8';
     verified.onload = async () => {
       await window.loadVerifiedForumSchedule();
       const future = document.createElement('script');
-      future.src = './verified-future-schedule.js?v=937-r7';
+      future.src = './verified-future-schedule.js?v=937-r8';
       future.onload = () => window.loadFutureForumSchedule();
       future.onerror = () => {
         const status = document.querySelector('#autoUpdated');
@@ -377,7 +402,7 @@ loadAutoData().then(async () => {
   document.body.appendChild(script);
 });
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js?v=937-r7',{updateViaCache:'none'});
+  navigator.serviceWorker.register('./sw.js?v=937-r8',{updateViaCache:'none'});
 }
 </script>
 </body></html>
