@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urljoin, urlparse
 import requests
 from event_integrity import same_performance, combine_performance, normalize_title, source_rank
-from jr_walking_web import parse_jr_inazawa_walks
+from jr_walking_web import parse_jr_inazawa_walks, NoJrCourse, JrSearchUnavailable, discover_brochure_review
 from bs4 import BeautifulSoup, NavigableString
 
 ROOT = Path(__file__).resolve().parent
@@ -792,8 +792,34 @@ def main():
     try: tourism_park,checked=parse_tourism_park_events(); park.extend(tourism_park); park_success=park_success or checked>0; source_success=source_success or checked>0; notes.append(f"文化の丘公園（観光協会） {len(tourism_park)}件 / {checked}ページ確認")
     except Exception as e: notes.append(f"文化の丘公園（観光協会）取得失敗: {clean(e,180)}")
     park=dedupe(park)
-    try: jr_walk,_jr_source=parse_jr_inazawa_walks(); jr_success=True; source_success=True; notes.append(f"JR東海さわやかウォーキング（稲沢駅スタート） {len(jr_walk)}件")
-    except Exception as e: notes.append(f"JR東海さわやかウォーキング取得失敗: {clean(e,180)}")
+    jr_review={"status":"fetch_failed"}
+    try:
+        jr_walk,_jr_source=parse_jr_inazawa_walks()
+        jr_success=True; source_success=True
+        jr_review={"status":"api_ok","source_url":_jr_source,"count":len(jr_walk)}
+        notes.append(f"JR東海さわやかウォーキング（稲沢駅スタート） {len(jr_walk)}件")
+    except NoJrCourse:
+        jr_success=True; source_success=True
+        jr_review={"status":"no_match","count":0}
+        notes.append("JR東海公式検索: 稲沢駅スタート該当なし（既存JRデータ維持）")
+    except JrSearchUnavailable as error:
+        prior=old_meta.get("jr_walking_review")
+        try:
+            jr_review=discover_brochure_review(prior)
+            jr_review["api_error"]=clean(error,120)
+            notes.append("JR東海公式検索取得不可。公式パンフレット"+
+                         ("更新検知・" if jr_review["changed"] else "")+
+                         "原本照合待ち（既存JRデータ維持）")
+        except Exception as e:
+            jr_review={"status":"fetch_failed","api_error":clean(error,120),
+                       "reason":clean(e,180)}
+            if isinstance(prior,dict) and prior.get("sha256"):
+                jr_review["sha256"]=prior["sha256"]
+                jr_review["source_url"]=prior.get("source_url","")
+            notes.append("JR東海さわやかウォーキング取得失敗: "+clean(e,180))
+    except Exception as e:
+        jr_review["reason"]=clean(e,180)
+        notes.append(f"JR東海さわやかウォーキング取得失敗: {clean(e,180)}")
     base=old
     if schedule_trusted: base=[e for e in base if not (ym(e) in target_yms and e.get("hall") in HALLS)]; base.extend(schedule)
     # A successful page request (or some parsed events) does not prove that all
@@ -805,11 +831,24 @@ def main():
            for e in old):
         notes.append("文化の丘公園: 既存イベントは保持（収集結果だけでは削除を判断しません）")
     base.extend(park)
-    if jr_success: base=[e for e in base if not (e.get("hall")==JR_INAZAWA or JR_INAZAWA in (e.get("venues") or []))]; base.extend(jr_walk)
+    # Only event-specific identity permits a merge; an omitted course is
+    # not a cancellation. Keep unrelated, missing and historic JR records.
+    for candidate in jr_walk:
+        identity=[i for i,e in enumerate(base)
+                  if e.get("date")==candidate.get("date")
+                  and e.get("hall")==JR_INAZAWA
+                  and e.get("official_url")==candidate.get("official_url")]
+        if len(identity)==1:
+            i=identity[0]
+            base[i]=combine_performance(base[i],candidate)
+        elif not identity:
+            base.append(candidate)
+        else:
+            notes.append("JR東海: 同一公式URLの既存候補が複数のため統合保留")
     merged=dedupe(base)
     if not merged: merged=old
     last_success=run_at if source_success else old_meta.get("last_successful_source_at") or old_meta.get("updated_at") or ""; last_forum=run_at if forum_success else old_meta.get("last_successful_forum_at") or old_meta.get("last_successful_source_at") or old_meta.get("updated_at") or ""; last_park=run_at if park_success else old_meta.get("last_successful_park_at") or ""; status="ok" if forum_success else ("partial" if source_success else "fallback")
-    EVENTS_FILE.write_text(json.dumps(merged,ensure_ascii=False,indent=2),encoding="utf-8"); jst=timezone(timedelta(hours=9)); META_FILE.write_text(json.dumps({"status":status,"updated_at":run_at,"updated_at_jst":datetime.now(jst).strftime("%Y/%m/%d %H:%M"),"last_successful_source_at":last_success,"last_successful_forum_at":last_forum,"last_successful_park_at":last_park,"event_count":len(merged),"schedule_replaced":schedule_trusted,"guide_review_candidates":guide_reviews,"schedule_pdf_review":schedule_pdf_review,"schedule_pdf_periods":schedule_pdf_periods,"schedule_review_candidates":schedule_review_candidates,"notes":notes,"resolved_urls":{"events":event_guide,"schedule":schedule_page},"sources":[schedule_page,event_guide,"https://www.city.inazawa.aichi.jp/event2d/event_list.php?ev=2","https://www.inazawa-kankou.jp/archives/category/event",JR_WALK_HOME]},ensure_ascii=False,indent=2),encoding="utf-8"); print("\n".join(notes)); print(f"events: {len(old)} -> {len(merged)}; status={status}")
+    EVENTS_FILE.write_text(json.dumps(merged,ensure_ascii=False,indent=2),encoding="utf-8"); jst=timezone(timedelta(hours=9)); META_FILE.write_text(json.dumps({"status":status,"updated_at":run_at,"updated_at_jst":datetime.now(jst).strftime("%Y/%m/%d %H:%M"),"last_successful_source_at":last_success,"last_successful_forum_at":last_forum,"last_successful_park_at":last_park,"event_count":len(merged),"schedule_replaced":schedule_trusted,"guide_review_candidates":guide_reviews,"schedule_pdf_review":schedule_pdf_review,"schedule_pdf_periods":schedule_pdf_periods,"schedule_review_candidates":schedule_review_candidates,"jr_walking_review":jr_review,"notes":notes,"resolved_urls":{"events":event_guide,"schedule":schedule_page},"sources":[schedule_page,event_guide,"https://www.city.inazawa.aichi.jp/event2d/event_list.php?ev=2","https://www.inazawa-kankou.jp/archives/category/event",JR_WALK_HOME]},ensure_ascii=False,indent=2),encoding="utf-8"); print("\n".join(notes)); print(f"events: {len(old)} -> {len(merged)}; status={status}")
 
 if __name__=="__main__":
     raise SystemExit("update_events.py の直接実行は無効です。update_events_no_ocr.py を使用してください。")
