@@ -532,6 +532,59 @@ class UpdateSafetyTests(unittest.TestCase):
         self.assertEqual(updated, [protected])
         self.assertIn("個別公演公式", review[0]["reason"])
 
+    def test_guide_reads_both_verified_periods_and_blocks_unmatched_new_rows(self):
+        rows = update_events.load_verified_guide_rows()
+        self.assertEqual(len(rows), 103)
+        self.assertEqual({row["date"][:7] for row in rows},
+                         {"2026-10", "2026-11", "2026-12", "2027-01"})
+        for month in ("2026-12", "2027-01"):
+            schedule = next(row for row in rows if row["date"].startswith(month))
+            candidate = {"date":schedule["date"], "hall":schedule["hall"],
+                         "title":"未照合の公式案内候補", "time":"10:00〜",
+                         "source_type":"city_event_guide",
+                         "source_url":update_events.DEFAULT_EVENT_GUIDE,
+                         "source_verified":True, "verified_fields":["date","title","hall","time"]}
+            updated, accepted, review = reconcile_official_guide([], [candidate], [], rows)
+            self.assertEqual(updated, [])
+            self.assertEqual(accepted, [])
+            self.assertEqual(len(review), 1)
+            self.assertIn("照合済み予定表", review[0]["reason"])
+
+    def test_future_guide_preserves_reviewed_identities_and_rejects_other_rows(self):
+        rows = update_events.load_verified_guide_rows()
+        for identity, title in (
+            ("schedule-12-10", "劇団四季「コーラスライン」"),
+            ("schedule-01-05", "音楽家の集いVol.114「尾髙詩音里＆新庄龍馬デュオリサイタル」"),
+            ("schedule-01-14", "古今亭文菊独演会"),
+        ):
+            schedule = next(row for row in rows if row["id"] == identity)
+            candidate = {"date":schedule["date"], "hall":schedule["hall"],
+                         "title":title, "time":"15:00〜",
+                         "source_type":"city_event_guide",
+                         "source_url":update_events.DEFAULT_EVENT_GUIDE,
+                         "source_verified":True, "verified_fields":["date","title","hall","time"]}
+            current = dict(candidate, time=schedule["time"], price="既存料金")
+            updated, accepted, review = reconcile_official_guide([current], [candidate], [], [schedule])
+            self.assertEqual(review, [], identity)
+            self.assertEqual(len(accepted), 1, identity)
+            self.assertEqual(len(updated), 1)
+            self.assertEqual(updated[0]["time"], "15:00〜")
+            self.assertEqual(updated[0]["price"], "既存料金")
+            other = dict(schedule, id="unrelated", title="無関係な別公演")
+            updated, accepted, review = reconcile_official_guide([current], [candidate], [], [schedule,other])
+            self.assertEqual(updated, [current])
+            self.assertEqual(accepted, [])
+            self.assertEqual(len(review), 1)
+
+    def test_missing_future_schedule_cannot_be_treated_as_empty(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "verified_schedule.json").write_bytes(
+                (update_events.ROOT / "verified_schedule.json").read_bytes())
+            with patch.object(update_events, "ROOT", root):
+                with self.assertRaisesRegex(ValueError, "照合済み予定表がありません"):
+                    update_events.load_verified_guide_rows()
+
     def test_guide_sales_date_not_part_of_event_name(self):
         html = """
         <html><body>
