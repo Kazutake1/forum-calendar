@@ -104,6 +104,28 @@ class UpdateSafetyTests(unittest.TestCase):
         self.assertEqual(meta["jr_walking_review"]["status"],"api_ok")
         self.assertEqual(calls,0)
 
+    def test_jr_distinct_course_urls_survive_final_dedupe_and_replay(self):
+        common = {"date":"2027-01-05","hall":"JR稲沢駅","venues":["JR稲沢駅"],
+                  "title":"以前のJR催事","time":"09:00〜11:00","price":"",
+                  "source":"jr_walking","source_type":"event_official",
+                  "source_url":"https://walking.jr-central.co.jp/common/_api/course_search?stname=%88%EE%91%F2",
+                  "source_verified":True,"event_specific":True,
+                  "verified_fields":["date","title","hall","time"]}
+        first = dict(common, official_url="https://walking.jr-central.co.jp/course/detail/101.html")
+        second = dict(common, official_url="https://walking.jr-central.co.jp/course/detail/102.html")
+        self.assertFalse(same_performance(first, second))
+        self.assertEqual(len(dedupe([first, second, first, second])), 2)
+        for time in ("09:00〜11:00", ""):
+            with self.subTest(time=time):
+                candidate = dict(second, time=time)
+                rows, _, old, _ = self._collect_jr_fixture(
+                    [([candidate], common["source_url"])] * 2)
+                self.assertEqual(len(rows), 2)
+                self.assertEqual({e["official_url"] for e in rows},
+                                 {first["official_url"], second["official_url"]})
+                self.assertEqual(next(e["time"] for e in rows if e["official_url"] == old["official_url"]),
+                                 old["time"])
+
     def test_jr_refusal_uses_brochure_and_preserves_existing_events(self):
         rows, meta, old, calls = self._collect_jr_fixture(
             [update_events.JrSearchUnavailable("HTTP 403")])
