@@ -581,6 +581,27 @@ class UpdateSafetyTests(unittest.TestCase):
             self.assertEqual(accepted, [])
             self.assertEqual(len(review), 1)
 
+    def test_unmapped_future_time_change_stays_held_until_identity_review(self):
+        # The browser merges unmapped rows only when their starts agree.
+        # An old matching title/start is not evidence that a newly listed
+        # different start replaces it rather than adds a separate performance.
+        rows = update_events.load_verified_guide_rows()
+        schedule = next(row for row in rows if row["id"] == "schedule-12-01")
+        current = {"date":schedule["date"], "hall":schedule["hall"],
+                   "title":schedule["title"], "time":schedule["time"],
+                   "price":"既存料金"}
+        candidate = dict(current, time="23:00〜",
+                         source_type="city_event_guide",
+                         source_url=update_events.DEFAULT_EVENT_GUIDE,
+                         source_verified=True,
+                         verified_fields=["date","title","hall","time"])
+        updated, accepted, review = reconcile_official_guide(
+            [current], [candidate], [], rows)
+        self.assertEqual(updated, [current])
+        self.assertEqual(accepted, [])
+        self.assertEqual(len(review), 1)
+        self.assertIn("照合済み予定表", review[0]["reason"])
+
     def test_missing_future_schedule_cannot_be_treated_as_empty(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
