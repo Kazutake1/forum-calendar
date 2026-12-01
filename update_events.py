@@ -386,6 +386,11 @@ def _reviewed_guide_identity(saved, candidate):
 # Explicitly reviewed aliases for the second PDF period. The schedule ID
 # alone is not sufficient: require the reviewed date, venue and both titles.
 FUTURE_GUIDE_IDENTITIES = (
+    ("schedule-12-10", "2026-12-13", "大ホール",
+     "劇団四季　コーラスライン", "劇団四季「コーラスライン」"),
+    ("schedule-01-05", "2027-01-10", "中ホール",
+     "音楽家の集いVol.114「尾髙詩音里＆新庄龍馬デュオリサイタル」",
+     "音楽家の集いVol.114「尾髙詩音里＆新庄龍馬デュオリサイタル」"),
     ("schedule-01-14", "2027-01-23", "小ホール",
      "稲沢市民寄席　古今亭文菊独演会", "古今亭文菊独演会"),
 )
