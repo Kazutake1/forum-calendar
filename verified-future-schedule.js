@@ -24,6 +24,12 @@
     const x=starts(a),y=starts(b);
     return x.length===1 && y.length===1 && x[0]===y[0];
   };
+  const rangeEnd = value => {
+    const text=String(value||'').normalize('NFKC');
+    const end=text.match(/(?:終演|終了)\s*(\d{1,2}:\d{2})/)?.[1] ||
+      text.match(/(?:^|開演|開始)\s*\d{1,2}:\d{2}\s*[-〜～~–]\s*(\d{1,2}:\d{2})\s*$/)?.[1] || '';
+    return end ? end.padStart(5,'0') : '';
+  };
   const validDate = text => {
     if (!/^20\d{2}-\d{2}-\d{2}$/.test(String(text))) return false;
     const date=new Date(text+'T00:00:00Z');
@@ -117,11 +123,9 @@
       }
       if(matches.length===1){
         const {e:prior,i}=matches[0];
-        if (!sameStart(prior.time,event.time)){
-          conflict(event,prior,'催事予定表と既存の公演時刻に食い違いがあります。');
-          accepted.push(event);
-          continue;
-        }
+        // Only a reviewed mapping may identify a performance across changed
+        // start times. Generic matches above still require the same start.
+        const startMatches=sameStart(prior.time,event.time);
         const scheduleProof={...event,source_verified:true,
                              verified_fields:['date','title','hall','time']};
         const strongerTitle=SOURCES.sourceRank(prior,'title')>
@@ -132,6 +136,12 @@
         // Preserve metadata not represented in the image-only schedule.
         for(const [key,value] of Object.entries(prior)){
           if(!hasOwn(merged,key))merged[key]=value;
+        }
+        // Set field-level evidence even when the top-level source changes.
+        merged.field_sources={...(prior.field_sources||{})};
+        for(const field of ['date','title','hall','time']){
+          const usePrior=field==='title'?strongerTitle:field==='time'?strongerTime:false;
+          merged.field_sources[field]=SOURCES.fieldEvidence(usePrior?prior:scheduleProof,field);
         }
         if(strongerTitle)merged.title=prior.title;
         if(strongerTime)merged.time=prior.time;
@@ -144,11 +154,23 @@
         }
         // Official start time has priority; supplement only the missing end
         // from the schedule, keeping its own separate provenance.
-        const end=String(event.time).match(/-\s*(\d{1,2}:\d{2})\s*$/)?.[1];
-        if(strongerTime && end && !/終演|終了|\d{1,2}:\d{2}\s*[-〜～]\s*\d{1,2}:\d{2}/.test(prior.time)){
+        const end=rangeEnd(event.time),officialEnd=rangeEnd(prior.time);
+        // Never attach an old end time to a changed official start.
+        delete merged.time_supplement;
+        if(strongerTime && startMatches && end && !officialEnd){
           merged.time=prior.time+'（終演'+end+'）';
-          merged.time_supplement={end_time:end,source_type:'city_schedule',
-                                 source_url:SOURCE,verified:true};
+          merged.time_supplement={end_time:end,...SOURCES.fieldEvidence(scheduleProof,'time')};
+        }
+        const priorStarts=starts(prior.time),scheduleStarts=starts(event.time);
+        const conflictingStart=priorStarts.length>0 && scheduleStarts.length>0 &&
+          JSON.stringify(priorStarts)!==JSON.stringify(scheduleStarts);
+        const conflictingEnd=Boolean(officialEnd && end && officialEnd!==end);
+        if(SOURCES.sourceRank(prior,'time')>=2 && (conflictingStart||conflictingEnd)){
+          warnings.push(event.id);
+          const chosen=strongerTime?'確認済み公式情報の時刻'+prior.time+'を優先。':'催事予定表の時刻を維持。';
+          merged.detail_review={status:'要確認',
+            note:chosen+'催事予定表の時刻は'+event.time+'。既存公式情報は'+prior.time+'。',
+            conflicting_source_url:strongerTime?SOURCE:SOURCES.fieldEvidence(prior,'time').source_url};
         }
         merged.id=event.id;
         merged.source_confirmed=true;
