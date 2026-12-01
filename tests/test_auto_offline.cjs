@@ -112,11 +112,39 @@ async function main() {
   await assert.rejects(dispatchEvents('no-cache'), /network offline/);
 
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  // Test the actual browser helpers (not a substitute implementation).
+  const guards=html.slice(html.indexOf('const validDate='),html.indexOf('const venuesOf='));
+  assert.ok(guards.includes('const validAutoData=')&&guards.includes('const safeCityHref='));
+  const browser={URL};
+  vm.createContext(browser);
+  vm.runInContext(guards+'\nthis.guards={validAutoData,safeHref,safeCityHref};',browser);
+  const {validAutoData,safeHref,safeCityHref}=browser.guards;
+  assert.equal(validAutoData(sourceEvents),true);
+  const fixture=sourceEvents[0];
+  for(const invalid of [[],[null],[{}],[{...fixture,date:'2026-02-30'}],
+    [{...fixture,date:'2026-12-01" onclick="alert(1)'}],[{...fixture,time:[]}],
+    [{...fixture,price:{}}],[{...fixture,venues:[null]}]]){
+    assert.equal(validAutoData(invalid),false);
+    context.fixture=invalid;
+    assert.equal(vm.runInContext('validAutoData(fixture)',context),false);
+  }
+  for(const url of ['javascript:alert(1)','data:text/html,x','//example.org/a','/relative',
+    'http://example.org/','https://name:pass@example.org/','https://example.org:444/',
+    'https://example.org/\nfoo',null,{}])assert.equal(safeHref(url),'#');
+  assert.equal(safeHref('https://example.org/show'),'https://example.org/show');
+  assert.equal(safeCityHref('https://www.city.inazawa.aichi.jp/ica/0000002507.html'),
+    'https://www.city.inazawa.aichi.jp/ica/0000002507.html');
+  for(const url of ['https://example.org/','https://www.city.inazawa.aichi.jp.example.org/',
+    'https://www.city.inazawa.aichi.jp@example.org/','javascript:alert(1)'])
+    assert.equal(safeCityHref(url),'');
+  assert.ok(html.includes('if(!validAutoData(data))'));
+  assert.ok(html.includes('safeCityHref(meta.resolved_urls.events)||URLS.events'));
+  assert.ok(html.includes('safeCityHref(meta.resolved_urls.schedule)||URLS.schedule'));
   assert.ok(!html.includes('FALLBACK_EVENTS'), 'hard-coded automatic fallback must not return');
   assert.ok(html.includes('let EVENTS=[];'), 'automatic events should start empty and come from events.json');
   assert.ok(html.includes('X-Forum-Events-Cache'), 'UI must detect saved automatic event data');
   assert.ok(swSource.includes("POLICY_DATA='./event-policy.json'"), 'shared event policy must be cached for offline use');
-  assert.ok(swSource.includes("const CACHE='forum-calendar-v9-3-7-r7'"), 'semantic validation changes must use a fresh cache generation');
+  assert.ok(swSource.includes("const CACHE='forum-calendar-v9-3-7-r8'"), 'semantic validation changes must use a fresh cache generation');
   const staticLine = swSource.split('\n').find(line => line.startsWith('const STATIC='));
   assert.ok(staticLine && !/AUTO_DATA|POLICY_DATA|MANUAL_DATA|VERIFIED_DATA|FUTURE_DATA/.test(staticLine),
     'semantic JSON data must not be blindly precached by cache.addAll');
