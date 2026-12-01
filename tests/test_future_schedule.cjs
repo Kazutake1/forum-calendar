@@ -67,4 +67,34 @@ assert.equal(conflict.filter(x=>x.id==='schedule-01-10').length,1);
 assert.equal(conflict.filter(x=>x.title==='同一時間に行われる別公演').length,1);
 assert.equal(conflict.find(x=>x.id==='schedule-01-10').detail_review,undefined,
   'individually mapped organizer event wins without merging an unrelated listing');
-console.log('PASS: 45 verified future rows and 58 protected old rows; four individually mapped identities, provenance and no data loss');
+// Known identity: new official start must replace the old start without
+// creating a duplicate or carrying over the now-unreliable schedule end.
+const changed=base.map(e=>e.date==='2026-12-13'&&e.hall==='大ホール'
+  ?{...e,time:'17:00〜'}:e);
+const changedAll=ctx.window.mergeFutureForumSchedule(changed,future);
+const revised=changedAll.find(e=>e.id==='schedule-12-10');
+assert.equal(changedAll.filter(e=>e.date==='2026-12-13'&&e.hall==='大ホール').length,1);
+assert.equal(revised.time,'17:00〜');
+assert.equal(revised.time_supplement,undefined);
+assert.equal(revised.detail_review.status,'要確認');
+assert.equal(revised.detail_review.conflicting_source_url,future.source_url);
+assert.equal(revised.field_sources.time.source_type,'city_event_guide');
+assert.equal(revised.field_sources.date.source_type,'city_schedule');
+assert.equal(changedAll.reviewWarnings.includes('schedule-12-10'),true);
+const changedReplay=ctx.window.mergeFutureForumSchedule(changedAll,future);
+assert.equal(changedReplay.length,changedAll.length);
+assert.deepEqual(changedReplay.find(e=>e.id==='schedule-12-10'),revised);
+// End-time conflict: official end wins; warning preserved.
+const endChanged=base.map(e=>e.date==='2026-12-13'&&e.hall==='大ホール'
+  ?{...e,time:'16:30〜19:30'}:e);
+const endResult=ctx.window.mergeFutureForumSchedule(endChanged,future)
+  .find(e=>e.id==='schedule-12-10');
+assert.equal(endResult.time,'16:30〜19:30');
+assert.equal(endResult.detail_review.status,'要確認');
+// Unmapped same-title different start remains a separate record.
+const unmapped=future.events.find(e=>e.id==='schedule-12-01');
+const another={date:unmapped.date,hall:unmapped.hall,title:unmapped.title,time:'23:00〜'};
+const unrelated=ctx.window.mergeFutureForumSchedule(base.concat([another]),future);
+assert.equal(unrelated.some(e=>e.id===unmapped.id),true);
+assert.equal(unrelated.some(e=>e.title===another.title&&e.time===another.time),true);
+console.log('PASS: 45 verified future rows; reviewed changes merge, unknown performances remain separate');
