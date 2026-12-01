@@ -112,6 +112,18 @@ async function main() {
   await assert.rejects(dispatchEvents('no-cache'), /network offline/);
 
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  // CSP must authorize precisely the current inline script, never all inline JS.
+  const csp=html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+  assert.ok(csp,'Missing Content-Security-Policy');
+  const inline=html.replace(/\r\n?/g,'\n').match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(inline,'Missing inline script');
+  const digest=require('node:crypto').createHash('sha256').update(inline[1],'utf8').digest('base64');
+  const directives=Object.fromEntries(csp[1].split(';').map(x=>x.trim().split(/\s+/)).map(([key,...values])=>[key,values]));
+  assert.deepEqual(directives['script-src'],["'self'","'sha256-"+digest+"'"]);
+  assert.deepEqual(directives['connect-src'],["'self'"]);
+  assert.deepEqual(directives['object-src'],["'none'"]);
+  assert.deepEqual(directives['base-uri'],["'none'"]);
+  assert.ok(!/<[^>]+\son[a-z]+\s*=/i.test(html),'No inline HTML event handlers');
   // Test the actual browser helpers (not a substitute implementation).
   const guards=html.slice(html.indexOf('const validDate='),html.indexOf('const venuesOf='));
   assert.ok(guards.includes('const validAutoData=')&&guards.includes('const safeCityHref='));
