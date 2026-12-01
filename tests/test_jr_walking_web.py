@@ -4,7 +4,7 @@ import requests
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from event_integrity import source_rank
+from event_integrity import source_rank, field_provenance
 from jr_walking_web import (SEARCH_API, HOME, parse_jr_inazawa_walks,
                             discover_brochure_review, JrSearchUnavailable, NoJrCourse)
 
@@ -61,7 +61,10 @@ class JrWalkingWebTests(unittest.TestCase):
         self.assertEqual(event["source"], "jr_walking")
         self.assertEqual(event["official_url"], "https://walking.jr-central.co.jp/course/detail/123")
         self.assertEqual(event["source_type"], "event_official")
-        self.assertEqual(event["source_url"], event["official_url"])
+        self.assertTrue(event["source_url"].startswith(SEARCH_API + "?stname="))
+        for field in ("date", "title", "hall", "official_url"):
+            self.assertEqual(field_provenance(event, field)["source_url"], event["source_url"])
+        self.assertEqual(field_provenance(event, "time")["source_url"], event["official_url"])
         self.assertTrue(event["source_verified"])
         self.assertTrue(event["event_specific"])
         self.assertEqual(event["verified_fields"], ["date", "title", "hall", "time"])
@@ -150,6 +153,11 @@ class JrWalkingWebTests(unittest.TestCase):
         self.assertEqual(len(events),1)
         self.assertEqual(events[0]["time"],"")
         self.assertEqual(events[0]["verified_fields"],["date","title","hall"])
+        for field in ("date", "title", "hall", "official_url"):
+            self.assertTrue(field_provenance(events[0], field)["source_url"].startswith(SEARCH_API + "?stname="))
+            self.assertEqual(source_rank(events[0], field), 4)
+        self.assertEqual(source_rank(events[0], "time"), 0)
+        self.assertNotIn("time", events[0]["field_sources"])
 
     def test_unexpected_api_shape_is_rejected(self):
         search = SimpleNamespace(json=lambda: {"unexpected": []})
