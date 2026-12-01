@@ -122,6 +122,13 @@ def same_performance(a: dict, b: dict) -> bool:
         return False
     if not (venue_names(a) & venue_names(b)):
         return False
+    # JR course links identify individual courses; identical titles and start
+    # reception times, or the same station-search URL, cannot override them.
+    if "JR稲沢駅" in venue_names(a) and "JR稲沢駅" in venue_names(b):
+        url_a = str(a.get("official_url") or "").strip()
+        url_b = str(b.get("official_url") or "").strip()
+        if url_a and url_b and url_a != url_b:
+            return False
     if same_source_record(a, b):
         return True
     id_a, id_b = a.get("performance_id"), b.get("performance_id")
