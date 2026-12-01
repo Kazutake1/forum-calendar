@@ -84,8 +84,9 @@ def _detail_time(detail_url):
 
 def parse_jr_inazawa_walks():
     station_q = quote_from_bytes(TARGET_STATION.encode("shift_jis"))
+    search_url = f"{SEARCH_API}?stname={station_q}"
     try:
-        r = _get(f"{SEARCH_API}?stname={station_q}")
+        r = _get(search_url)
     except requests.HTTPError as error:
         if error.response is not None and error.response.status_code in (401, 403):
             raise JrSearchUnavailable(
@@ -149,10 +150,20 @@ def parse_jr_inazawa_walks():
             "source": "jr_walking",
             "official_url": detail_url,
             "source_type": "event_official",
-            "source_url": detail_url,
+            # The API row identifies the individual course, even if its linked
+            # detail page cannot be retrieved. Attribute fields to the actual
+            # response, not to an uninspected page.
+            "source_url": search_url,
             "source_verified": True,
             "event_specific": True,
             "verified_fields": ["date", "title", "hall"] + (["time"] if detail_time else []),
+            "field_sources": {
+                **{field: {"source_type": "event_official", "source_url": search_url,
+                           "verified": True, "event_specific": True}
+                   for field in ("date", "title", "hall", "official_url")},
+                **({"time": {"source_type": "event_official", "source_url": detail_url,
+                             "verified": True, "event_specific": True}} if detail_time else {}),
+            },
         })
 
     if not verified:
