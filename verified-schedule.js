@@ -7,7 +7,7 @@
   const CITY_HOST=POLICY.city_host;
   const SOURCES=window.FORUM_EVENT_SOURCES;
   if(!SOURCES)throw new Error('共通の出典判定を読み込めません');
-  const {fieldEvidence,sourceRank,timeParts,recordOfficialChanges}=SOURCES;
+  const {fieldEvidence,sourceRank,recordOfficialChanges,reconcileScheduleTime}=SOURCES;
   const pdf = 'https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event26_1011.pdf';
   const sha = '78814855cb140f4d5fda740966838e5854dcb23212bbd838f3a0463e86c56e1b';
   // Each mapping is an individually reviewed identity, not a fuzzy title match.
@@ -115,27 +115,10 @@
             conflicting_source_url:pdf};
         }
         if (field === 'time') {
-          const official = timeParts(previous.time), scheduled = timeParts(original.time);
-          const rangeEnd = value => {
-            const text=String(value).normalize('NFKC');
-            const clock=text.match(/(?:終演|終了)\s*(\d{1,2}:\d{2})/)?.[1] ||
-              text.match(/(?:^|開演|開始)\s*\d{1,2}:\d{2}\s*[-〜～~–]\s*(\d{1,2}:\d{2})/)?.[1] || '';
-            return clock ? clock.padStart(5,'0') : '';
-          };
-          const officialEnd = rangeEnd(previous.time), scheduleEnd = rangeEnd(original.time);
-          const sameStart = official.starts.length===1 && scheduled.starts.length===1 &&
-            official.starts[0]===scheduled.starts[0];
-          const doorsOnly=official.starts.length===0&&official.doors.length===1&&scheduled.starts.length===1;
-          if (doorsOnly) {
-            const chosenEnd=officialEnd||scheduleEnd;
-            e.time='開場'+official.doors[0]+'／開演'+scheduled.starts[0]+(chosenEnd?'（終演'+chosenEnd+'）':'');
-            e.time_supplement={start_time:scheduled.starts[0],
-              ...(!officialEnd&&scheduleEnd?{end_time:scheduleEnd}:{}),...fieldEvidence(scheduleProof,'time')};
-          } else if (sameStart && !officialEnd && scheduleEnd) {
-            e.time = official.doors.length ? previous.time+'（終演'+scheduleEnd+'）' : original.time;
-            e.time_supplement = {end_time:scheduleEnd, ...fieldEvidence(scheduleProof,'time')};
-          }
-          if ((!sameStart&&!doorsOnly) || (officialEnd && scheduleEnd && officialEnd!==scheduleEnd)) {
+          const resolved=reconcileScheduleTime(previous.time,original.time,fieldEvidence(scheduleProof,'time'),true);
+          e.time=resolved.time;
+          if(resolved.supplement)e.time_supplement=resolved.supplement;
+          if(resolved.conflict) {
             e.detail_review = {status:'要確認',
               note:(e.hall!==original.hall?'確認済み公式情報の会場'+e.hall+'を優先。催事予定表の会場は'+original.hall+'。':'')+
                 '確認済み公式情報の時刻'+previous.time+'を優先。催事予定表の時刻は'+original.time+'。',
