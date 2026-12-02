@@ -129,7 +129,7 @@ async function main() {
   assert.ok(guards.includes('const validAutoData=')&&guards.includes('const safeCityHref='));
   const browser={URL};
   vm.createContext(browser);
-  vm.runInContext(guards+'\nthis.guards={validAutoData,safeHref,safeCityHref};',browser);
+  vm.runInContext(guards+'\nthis.guards={validAutoData,safeHref,safeCityHref,validPolicyData,validHttpsUrl};',browser);
   const {validAutoData,safeHref,safeCityHref}=browser.guards;
   assert.equal(validAutoData(sourceEvents),true);
   const fixture=sourceEvents[0];
@@ -156,11 +156,54 @@ async function main() {
   assert.ok(html.includes('let EVENTS=[];'), 'automatic events should start empty and come from events.json');
   assert.ok(html.includes('X-Forum-Events-Cache'), 'UI must detect saved automatic event data');
   assert.ok(swSource.includes("POLICY_DATA='./event-policy.json'"), 'shared event policy must be cached for offline use');
-  assert.ok(swSource.includes("const CACHE='forum-calendar-v9-3-7-r9'"), 'semantic validation changes must use a fresh cache generation');
+  assert.ok(swSource.includes("const CACHE='forum-calendar-v9-3-7-r10'"), 'semantic validation changes must use a fresh cache generation');
   const staticLine = swSource.split('\n').find(line => line.startsWith('const STATIC='));
   assert.ok(staticLine && !/AUTO_DATA|POLICY_DATA|MANUAL_DATA|VERIFIED_DATA|FUTURE_DATA/.test(staticLine),
     'semantic JSON data must not be blindly precached by cache.addAll');
   assert.ok(swSource.includes('precacheValidatedData'), 'install must validate semantic JSON before replacing the old cache');
+  // All three contexts must apply byte-identical URL and policy guards.
+  const manualSource=fs.readFileSync(path.join(root,'manual-events.js'),'utf8');
+  const getGuards=source=>source.match(/\/\/ BEGIN SOURCE GUARDS V1[\s\S]*?\/\/ END SOURCE GUARDS V1/)[0];
+  assert.equal(getGuards(html),getGuards(swSource));
+  assert.equal(getGuards(html),getGuards(manualSource));
+  assert.equal(browser.guards.validPolicyData(sourcePolicy),true);
+  for(const modify of [
+    p=>p.source_groups.find(g=>g.name==='city_official').rank=4,
+    p=>{p.city_host='example.org';for(const g of p.source_groups)if(g.hosts?.includes('www.city.inazawa.aichi.jp'))g.hosts=['example.org'];},
+    p=>p.source_groups.find(g=>g.name==='city_official').hosts.push('example.org'),
+    p=>p.source_groups=[],
+    p=>p.merge_fields.push('source_type')
+  ]){
+    const changed=JSON.parse(JSON.stringify(sourcePolicy));modify(changed);
+    assert.equal(browser.guards.validPolicyData(changed),false);
+    context.fixture=changed;
+    assert.equal(vm.runInContext('validPolicyData(fixture)',context),false);
+  }
+  for(const url of ['https://user:pass@www.city.inazawa.aichi.jp/ica/test',
+    'https://www.city.inazawa.aichi.jp:444/ica/test',
+    'https://www.city.inazawa.aichi.jp/ica/a\nb',
+    'https://www.city.inazawa.aichi.jp\\@example.org/','javascript:alert(1)']){
+    assert.equal(browser.guards.validHttpsUrl(url),false);
+    context.fixture=url;
+    assert.equal(vm.runInContext('validHttpsUrl(fixture)',context),false);
+  }
+  const manualContext={window:{FORUM_EVENT_POLICY:sourcePolicy},URL,console,linkInfo:()=>({url:'#',label:'test'})};
+  vm.createContext(manualContext);
+  vm.runInContext(manualSource,manualContext);
+  for(const source_url of ['https://user:pass@www.city.inazawa.aichi.jp/ica/test',
+    'https://www.city.inazawa.aichi.jp:444/ica/test','https://www.city.inazawa.aichi.jp/ica/a\nb']){
+    assert.equal(manualContext.window.FORUM_EVENT_SOURCES.sourceRank({source_url,source_type:'city_event_guide',source_verified:true},'time'),0);
+  }
+  const render=html.split('\n').find(line=>line.startsWith('function detailsHTML('));
+  const renderContext={esc:String,linkInfo:()=>({url:'javascript:alert(1)',label:'invalid'}),
+    venuesOf:e=>[e.hall],detailHallRank:()=>0,badges:()=>'',safeHref,googleUrl:()=> 'https://www.google.com/'};
+  vm.createContext(renderContext);
+  vm.runInContext(render,renderContext);
+  renderContext.events=[{title:'模擬催事',hall:'大ホール',ticket_info_url:'javascript:alert(1)',
+    detail_review:{status:'要確認',conflicting_source_url:'javascript:alert(1)'}}];
+  const rendered=vm.runInContext('detailsHTML(events)',renderContext);
+  assert.ok(!rendered.includes('href="#"'));
+  assert.ok(rendered.includes('Googleで検索')&&rendered.includes('要確認'));
   const policy = JSON.parse(fs.readFileSync(path.join(root, 'event-policy.json'), 'utf8'));
   assert.equal(policy.schema_version, 1);
   const policyLoad = html.indexOf('await loadEventPolicy()');
