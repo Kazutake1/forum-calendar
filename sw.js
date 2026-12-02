@@ -1,4 +1,4 @@
-const CACHE='forum-calendar-v9-3-7-r10';
+const CACHE='forum-calendar-v9-3-7-r11';
 const AUTO_DATA='./events.json';
 const POLICY_DATA='./event-policy.json';
 const MANUAL_DATA='./manual_events.json';
@@ -7,7 +7,7 @@ const FUTURE_DATA='./verified_schedule_2026_12_2027_01.json';
 const FUTURE_SHA='42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1';
 const FUTURE_URL='https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf';
 const VERIFIED_SHA='78814855cb140f4d5fda740966838e5854dcb23212bbd838f3a0463e86c56e1b';
-const STATIC=['./','./index.html','./manifest.json','./icon-180.png','./icon-192.png','./icon-512.png','./manual-events.js','./verified-schedule.js','./verified-future-schedule.js'];
+const STATIC=['./','./index.html','./manifest.json','./icon-180.png','./icon-192.png','./icon-512.png','./manual-events.js','./verified-schedule.js','./verified-future-schedule.js','./manual-events.js?v=937-r11','./verified-schedule.js?v=937-r11','./verified-future-schedule.js?v=937-r11'];
 const PRECACHE_DATA=[AUTO_DATA,POLICY_DATA,MANUAL_DATA,VERIFIED_DATA,FUTURE_DATA];
 const DATA_PATHS=['/update-meta.json'];
 
@@ -215,6 +215,15 @@ self.addEventListener('fetch',e=>{
       if(!policy)throw new Error('検証済みイベント出典ポリシーがありません');
       return fetchValidated(req,MANUAL_DATA,data=>validManualData(data,policy),
         'X-Forum-Manual-Cache','手動イベントデータ');
+    })());
+    return;
+  }
+  // Overlay scripts must not receive HTML or another cached generation.
+  if(/\/(manual-events|verified-schedule|verified-future-schedule)\.js$/.test(url.pathname)){
+    e.respondWith((async()=>{
+      const cached=await caches.match(req);
+      if(cached&&cached.ok)return cached;
+      return fetch(req,{cache:'no-store'});
     })());
     return;
   }
