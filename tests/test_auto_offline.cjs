@@ -156,7 +156,7 @@ async function main() {
   assert.ok(html.includes('let EVENTS=[];'), 'automatic events should start empty and come from events.json');
   assert.ok(html.includes('X-Forum-Events-Cache'), 'UI must detect saved automatic event data');
   assert.ok(swSource.includes("POLICY_DATA='./event-policy.json'"), 'shared event policy must be cached for offline use');
-  assert.ok(swSource.includes("const CACHE='forum-calendar-v9-3-7-r10'"), 'semantic validation changes must use a fresh cache generation');
+  assert.ok(swSource.includes("const CACHE='forum-calendar-v9-3-7-r11'"), 'semantic validation changes must use a fresh cache generation');
   const staticLine = swSource.split('\n').find(line => line.startsWith('const STATIC='));
   assert.ok(staticLine && !/AUTO_DATA|POLICY_DATA|MANUAL_DATA|VERIFIED_DATA|FUTURE_DATA/.test(staticLine),
     'semantic JSON data must not be blindly precached by cache.addAll');
@@ -209,6 +209,65 @@ async function main() {
   const policyLoad = html.indexOf('await loadEventPolicy()');
   const manualLoad = html.indexOf("script.src = './manual-events.js");
   assert.ok(policyLoad >= 0 && manualLoad > policyLoad, 'event policy must load before manual merge code');
+
+  // Startup tests execute actual page functions with controlled fetches.
+  const startupCode=html.slice(html.indexOf('async function fetchStartupJson('),html.indexOf('loadAutoData().then('));
+  const startupFactory=(fetchImpl,timerOverride=setTimeout)=>{
+    let renders=0;
+    const status={textContent:'',classList:{toggle(){}}};
+    const startup={fetch:fetchImpl,AbortController,setTimeout:timerOverride,clearTimeout,console,
+      document:{querySelector:()=>status},validAutoData,validPolicyData:browser.guards.validPolicyData,safeCityHref,
+      URLS:{events:'',schedule:''},window:{},renderList:()=>{renders++;},showDate:()=>{renders++;},key:()=> 'today'};
+    vm.createContext(startup);
+    vm.runInContext('let EVENTS=[],view;'+startupCode+'\nthis.events=()=>EVENTS;',startup);
+    return {startup,status,renders:()=>renders};
+  };
+  let resolveMeta;
+  const delayedMeta=new Promise(resolve=>{resolveMeta=resolve;});
+  let requests=0;
+  const response=data=>({ok:true,json:async()=>data,headers:{get:()=>null}});
+  const early=startupFactory(async url=>{
+    if(url.includes('update-meta.json'))return delayedMeta;
+    if(requests++===0)throw new Error('transient');
+    return response(sourceEvents);
+  });
+  await early.startup.loadAutoData();
+  assert.equal(requests,2);
+  assert.equal(early.startup.events().length,sourceEvents.length);
+  assert.equal(early.renders(),2,'event rendering must not wait for metadata');
+  early.status.textContent+=' ・ overlay warning';
+  resolveMeta(response({status:'ok',updated_at:'2026-12-01T00:00:00Z'}));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(early.status.textContent.endsWith(' ・ overlay warning'));
+  let bodyAttempts=0;
+  const body=startupFactory(async()=>({ok:true,json:async()=>{
+    if(bodyAttempts++===0)throw new Error('interrupted body');return sourceEvents;
+  }}));
+  assert.equal((await body.startup.fetchStartupJson('./events.json',validAutoData)).data.length,sourceEvents.length);
+  assert.equal(bodyAttempts,2);
+  let timeoutAttempts=0,aborted=0,scheduled=0;
+  const timed=startupFactory(async(url,{signal})=>{
+    if(timeoutAttempts++===0){signal.addEventListener('abort',()=>aborted++);return new Promise(()=>{});}
+    return response(sourceEvents);
+  },(fn,ms)=>setTimeout(fn,scheduled++===0?1:ms));
+  assert.equal((await timed.startup.fetchStartupJson('./events.json',validAutoData)).data.length,sourceEvents.length);
+  assert.equal(timeoutAttempts,2);
+  assert.equal(aborted,1);
+  let invalidAttempts=0;
+  const bad=startupFactory(async()=>{invalidAttempts++;return response([]);});
+  await assert.rejects(bad.startup.fetchStartupJson('./events.json',validAutoData));
+  assert.equal(invalidAttempts,2);
+  let policyAttempts=0;
+  const retryPolicy=startupFactory(async()=>response(policyAttempts++===0?{}:sourcePolicy));
+  await retryPolicy.startup.loadEventPolicy();
+  assert.equal(policyAttempts,2);
+  assert.deepEqual(retryPolicy.startup.window.FORUM_EVENT_POLICY,sourcePolicy);
+  for(const [variable,filename] of [['script','manual-events.js'],['verified','verified-schedule.js'],['future','verified-future-schedule.js']]){
+    const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,filename))).digest('base64');
+    assert.ok(html.includes(variable+".src = './"+filename+"?v=937-r11'"));
+    assert.ok(html.includes(variable+".integrity = 'sha256-"+hash+"'"));
+    assert.ok(staticLine.includes('./'+filename+'?v=937-r11'));
+  }
 
   console.log('PASS: events.json is the single source and shared event policy is available before offline overlays');
 }
