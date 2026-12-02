@@ -104,6 +104,16 @@
       Boolean(officialEnd&&scheduleEnd&&officialEnd!==scheduleEnd);
     let time=officialText||scheduleText;
     let supplement;
+    // An explicit pending/cancelled time is not a missing field. Keep the
+    // original official wording instead of converting it into a fixed time.
+    const pending=/(?:未定|未確定|調整中|確認中|変更予定|中止|延期|後日|TBD)/i.test(officialText.normalize('NFKC'));
+    if(pending)return {time,conflict:conflict||Boolean(scheduled.starts.length||scheduled.doors.length||scheduleEnd)};
+    // Reject internally inconsistent single-performance times before adding
+    // any schedule data. Preserve the official wording for manual review.
+    if(official.starts.length===1 &&
+       (official.doors.some(door=>door>official.starts[0])||
+        (officialEnd&&official.starts[0]>officialEnd)))
+      return {time,conflict:true};
     const sameStart=official.starts.length===1&&scheduled.starts.length===1&&official.starts[0]===scheduled.starts[0];
     const doorsOnly=official.starts.length===0&&official.doors.length===1&&scheduled.starts.length===1;
     if(doorsOnly){
@@ -114,6 +124,11 @@
         time='開場'+official.doors[0]+'／開演'+start+(chosenEnd?'（終演'+chosenEnd+'）':'');
         supplement={start_time:start,...(!officialEnd&&scheduleEnd?{end_time:scheduleEnd}:{}),...evidence};
       }else return {time,conflict:true};
+    }else if(!official.starts.length&&!official.doors.length&&officialEnd&&scheduled.starts.length===1){
+      const start=scheduled.starts[0];
+      if(start>officialEnd)return {time,conflict:true};
+      time='開演'+start+'（終演'+officialEnd+'）';
+      supplement={start_time:start,...evidence};
     }else if(sameStart&&!officialEnd&&scheduleEnd&&scheduled.starts[0]<=scheduleEnd){
       time=keepScheduleFormat&&!official.doors.length?scheduleText:officialText+'（終演'+scheduleEnd+'）';
       supplement={end_time:scheduleEnd,...evidence};
