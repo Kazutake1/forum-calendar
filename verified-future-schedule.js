@@ -186,15 +186,25 @@
   window.loadFutureForumSchedule=async()=>{
     const status=document.querySelector('#autoUpdated');
     try{
-      const response=await fetch(JSON_PATH+'?ts='+Date.now(),{cache:'no-store'});
-      if(!response.ok)throw new Error('HTTP '+response.status);
-      const data=await response.json();
+      let result,lastError;
+      for(let attempt=0;attempt<2;attempt++){
+        try{
+          result=await window.withForumDeadline(async signal=>{
+            const response=await fetch(JSON_PATH+'?ts='+Date.now()+'-'+attempt,{cache:'no-store',signal});
+            if(!response.ok)throw new Error('HTTP '+response.status);
+            return {data:await response.json(),usingCache:response.headers?.get('X-Forum-Future-Cache')==='stale'};
+          },8000);
+          break;
+        }catch(error){lastError=error;}
+      }
+      if(!result)throw lastError;
+      const data=result.data;
       const updated=window.applyForumEventOverlay(current=>merge(current,data));
       if(updated.reviewWarnings.length && status){
         status.classList.add('stale');
         status.textContent+=' ・ 12月・1月催事の照合要確認：'+updated.reviewWarnings.length+'件';
       }
-      if(response.headers?.get('X-Forum-Future-Cache')==='stale'&&status){
+      if(result.usingCache&&status){
         status.classList.add('stale');
         status.textContent+=' ・ 12月・1月催事：保存済みデータを表示';
       }
