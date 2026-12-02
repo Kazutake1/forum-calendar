@@ -235,7 +235,7 @@ async function checkStaleWorkerRecovery() {
     removeEventListener:(event,callback)=>{if(event==='controllerchange')listeners.delete(callback);}
   };
   ctx.navigator={serviceWorker:sw};
-  ctx.setTimeout=setTimeout;ctx.clearTimeout=clearTimeout;
+  ctx.setTimeout=setTimeout;ctx.clearTimeout=clearTimeout;ctx.AbortController=AbortController;
   ctx.document={querySelector:()=>status};
   ctx.window.applyForumEventOverlay=transform=>transform(mergedManual);
   ctx.fetch=async()=>{
