@@ -87,6 +87,39 @@
         if(text.includes('/'))starts=collect(/(\d{1,2}):(\d{2})/g);}}
     return {starts:[...new Set(starts)],doors:[...new Set(doors)]};
   };
+  // A reviewed identity is required by the caller before supplementing time.
+  const reconcileScheduleTime = (officialValue, scheduleValue, evidence, keepScheduleFormat=false) => {
+    const officialText=String(officialValue||'').trim();
+    const scheduleText=String(scheduleValue||'').trim();
+    const official=timeParts(officialText), scheduled=timeParts(scheduleText);
+    const rangeEnd=value=>{
+      const text=value.normalize('NFKC');
+      const clock=text.match(/(?:終演|終了)\s*(\d{1,2}:\d{2})/)?.[1] ||
+        text.match(/(?:^|開演|開始)\s*\d{1,2}:\d{2}\s*[-〜～~–]\s*(\d{1,2}:\d{2})/)?.[1] || '';
+      return clock && Number(clock.split(':')[0])<24 && Number(clock.split(':')[1])<60 ? clock.padStart(5,'0') : '';
+    };
+    const officialEnd=rangeEnd(officialText), scheduleEnd=rangeEnd(scheduleText);
+    const differs=(a,b)=>a.length>0&&b.length>0&&JSON.stringify(a)!==JSON.stringify(b);
+    const conflict=differs(official.starts,scheduled.starts)||differs(official.doors,scheduled.doors)||
+      Boolean(officialEnd&&scheduleEnd&&officialEnd!==scheduleEnd);
+    let time=officialText||scheduleText;
+    let supplement;
+    const sameStart=official.starts.length===1&&scheduled.starts.length===1&&official.starts[0]===scheduled.starts[0];
+    const doorsOnly=official.starts.length===0&&official.doors.length===1&&scheduled.starts.length===1;
+    if(doorsOnly){
+      const chosenEnd=officialEnd||scheduleEnd;
+      const start=scheduled.starts[0];
+      // Do not create a contradictory time sequence from two sources.
+      if(official.doors[0]<=start&&(!chosenEnd||start<=chosenEnd)){
+        time='開場'+official.doors[0]+'／開演'+start+(chosenEnd?'（終演'+chosenEnd+'）':'');
+        supplement={start_time:start,...(!officialEnd&&scheduleEnd?{end_time:scheduleEnd}:{}),...evidence};
+      }else return {time,conflict:true};
+    }else if(sameStart&&!officialEnd&&scheduleEnd&&scheduled.starts[0]<=scheduleEnd){
+      time=keepScheduleFormat&&!official.doors.length?scheduleText:officialText+'（終演'+scheduleEnd+'）';
+      supplement={end_time:scheduleEnd,...evidence};
+    }
+    return {time,conflict,supplement};
+  };
   const sameShowtime=(a,b)=>{
     if(a.performance_id&&b.performance_id)return a.performance_id===b.performance_id;
     const x=timeParts(a.time),y=timeParts(b.time);
@@ -179,7 +212,7 @@
     }
     return result;
   }
-  window.FORUM_EVENT_SOURCES = Object.freeze({fieldEvidence,sourceRank,timeParts,recordOfficialChanges});
+  window.FORUM_EVENT_SOURCES = Object.freeze({fieldEvidence,sourceRank,timeParts,recordOfficialChanges,reconcileScheduleTime});
   window.mergeForumEvents = merge;
   const previousLinkInfo = linkInfo;
   linkInfo = function(event) {
