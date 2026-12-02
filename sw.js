@@ -1,4 +1,4 @@
-const CACHE='forum-calendar-v9-3-7-r8';
+const CACHE='forum-calendar-v9-3-7-r9';
 const AUTO_DATA='./events.json';
 const POLICY_DATA='./event-policy.json';
 const MANUAL_DATA='./manual_events.json';
