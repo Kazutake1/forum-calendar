@@ -156,7 +156,7 @@ async function main() {
   assert.ok(html.includes('let EVENTS=[];'), 'automatic events should start empty and come from events.json');
   assert.ok(html.includes('X-Forum-Events-Cache'), 'UI must detect saved automatic event data');
   assert.ok(swSource.includes("POLICY_DATA='./event-policy.json'"), 'shared event policy must be cached for offline use');
-  assert.ok(swSource.includes("const CACHE='forum-calendar-v9-3-7-r12'"), 'semantic validation changes must use a fresh cache generation');
+  assert.ok(swSource.includes("const CACHE='forum-calendar-v9-3-7-r13'"), 'semantic validation changes must use a fresh cache generation');
   const staticLine = swSource.split('\n').find(line => line.startsWith('const STATIC='));
   assert.ok(staticLine && !/AUTO_DATA|POLICY_DATA|MANUAL_DATA|VERIFIED_DATA|FUTURE_DATA/.test(staticLine),
     'semantic JSON data must not be blindly precached by cache.addAll');
@@ -207,14 +207,14 @@ async function main() {
   const policy = JSON.parse(fs.readFileSync(path.join(root, 'event-policy.json'), 'utf8'));
   assert.equal(policy.schema_version, 1);
   const policyLoad = html.indexOf('await loadEventPolicy()');
-  const manualLoad = html.indexOf("script.src = './manual-events.js");
+  const manualLoad = html.indexOf('    installForumOverlays();');
   assert.ok(policyLoad >= 0 && manualLoad > policyLoad, 'event policy must load before manual merge code');
 
   // Startup tests execute actual page functions with controlled fetches.
   const startupCode=html.slice(html.indexOf('async function fetchStartupJson('),html.indexOf('loadAutoData().then('));
   const startupFactory=(fetchImpl,timerOverride=setTimeout)=>{
     let renders=0;
-    const status={textContent:'',classList:{toggle(){}}};
+    const status={textContent:'',classList:{toggle(){},add(){}}};
     const startup={fetch:fetchImpl,AbortController,setTimeout:timerOverride,clearTimeout,console,
       document:{querySelector:()=>status},validAutoData,validPolicyData:browser.guards.validPolicyData,safeCityHref,
       URLS:{events:'',schedule:''},window:{},renderList:()=>{renders++;},showDate:()=>{renders++;},key:()=> 'today'};
@@ -262,12 +262,35 @@ async function main() {
   await retryPolicy.startup.loadEventPolicy();
   assert.equal(policyAttempts,2);
   assert.deepEqual(retryPolicy.startup.window.FORUM_EVENT_POLICY,sourcePolicy);
-  for(const [variable,filename] of [['script','manual-events.js'],['verified','verified-schedule.js'],['future','verified-future-schedule.js']]){
-    const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,filename))).digest('base64');
-    assert.ok(html.includes(variable+".src = './"+filename+"?v=937-r12'"));
-    assert.ok(html.includes(variable+".integrity = 'sha256-"+hash+"'"));
-    assert.ok(staticLine.includes('./'+filename+'?v=937-r12'));
+  // An existing worker can cache the newly published HTML before the new
+  // worker activates. With no network or matching external JS, the document
+  // must still run all three overlays using that worker's saved JSON.
+  const oldCache=new Map(['events.json','event-policy.json','manual_events.json',
+    'verified_schedule.json','verified_schedule_2026_12_2027_01.json']
+    .map(name=>[name,fs.readFileSync(path.join(root,name),'utf8')]));
+  oldCache.set('index.html',html); // Online navigation served by the old worker.
+  const offlineHtml=oldCache.get('index.html');
+  const bundle=offlineHtml.match(/\/\/ BEGIN GENERATED FORUM OVERLAYS([\s\S]*?)\/\/ END GENERATED FORUM OVERLAYS/)[1];
+  for(const filename of ['manual-events.js','verified-schedule.js','verified-future-schedule.js']){
+    assert.ok(bundle.includes(fs.readFileSync(path.join(root,filename),'utf8').trimEnd()),
+      'Regenerate index.html using python build_forum_shell.py: '+filename);
   }
+  const offlineStart=startupFactory(async url=>{
+    const name=url.split('?')[0].replace(/^\.\//,'');
+    if(!oldCache.has(name))throw new Error('offline: '+name);
+    return new Response(oldCache.get(name));
+  });
+  Object.assign(offlineStart.startup,{URL,linkInfo:()=>({}),console});
+  vm.runInContext(bundle+`
+    window.applyForumEventOverlay=apply=>EVENTS=apply(EVENTS);
+  `,offlineStart.startup);
+  const actualStart=offlineHtml.slice(offlineHtml.indexOf('loadAutoData().then('),
+    offlineHtml.indexOf('// BEGIN GENERATED FORUM OVERLAYS')).trim();
+  await vm.runInContext(actualStart,offlineStart.startup);
+  const restored=offlineStart.startup.events();
+  assert.equal(restored.filter(e=>e.source_confirmed===true).length,103);
+  assert.ok(restored.some(e=>e._manualSourceType==='promoter'));
+  assert.ok(!offlineStart.status.textContent.includes('読込失敗'));
 
   // A stalled network must fall back to validated data in the active generation.
   const realFetch=context.fetch,realTimer=context.setTimeout,realMatch=context.caches.match;
@@ -281,25 +304,24 @@ async function main() {
   assert.equal(stalledWorker.headers.get('X-Forum-Events-Cache'),'stale');
   assert.deepEqual(await stalledWorker.json(),sourceEvents);
   assert.equal(abortedWorker,1);
-  assert.equal(cacheScope,'forum-calendar-v9-3-7-r12');
+  assert.equal(cacheScope,'forum-calendar-v9-3-7-r13');
   context.fetch=realFetch;context.setTimeout=realTimer;context.caches.match=realMatch;
-  // A new worker must wait for old clients and verify script bytes before activation.
-  const opened=[],deleted=[],writes=[],fetches=[];
+  // A new worker must wait for old clients and retain old caches if installation fails.
+  const opened=[],deleted=[];
   let skipped=0,claimed=0,installPromise;
   const installHandlers={};
   const installCtx={URL,Response,AbortController,setTimeout,clearTimeout,console,
     self:{location:{origin:'https://calendar.example'},addEventListener:(name,fn)=>installHandlers[name]=fn,
       skipWaiting:()=>skipped++,clients:{claim:()=>{claimed++;}}},
-    caches:{open:async name=>{opened.push(name);return {addAll:async()=>{},put:async(path)=>writes.push(path)};},
-      delete:async name=>deleted.push(name),keys:async()=>['forum-calendar-v9-3-7-r11','forum-calendar-v9-3-7-r12']},
-    fetch:async(path,opts)=>{fetches.push([path,opts.integrity]);throw new Error('synthetic bad script');}};
+    caches:{open:async name=>{opened.push(name);return {addAll:async()=>{},put:async()=>{}};},
+      delete:async name=>deleted.push(name),keys:async()=>['forum-calendar-v9-3-7-r11','forum-calendar-v9-3-7-r13']},
+    fetch:async()=>{throw new Error('synthetic install failure');}};
   vm.createContext(installCtx);vm.runInContext(swSource,installCtx);
   installHandlers.install({waitUntil:p=>installPromise=p});
-  await assert.rejects(installPromise,/synthetic bad script/);
+  await assert.rejects(installPromise,/synthetic install failure/);
   assert.equal(skipped,0);
   assert.equal(claimed,0);
-  assert.deepEqual(deleted,['forum-calendar-v9-3-7-r12']);
-  assert.ok(fetches[0][1].startsWith('sha256-'));
+  assert.deepEqual(deleted,['forum-calendar-v9-3-7-r13']);
 
   console.log('PASS: events.json is the single source and shared event policy is available before offline overlays');
 }

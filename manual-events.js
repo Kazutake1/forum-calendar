@@ -102,14 +102,17 @@ const validPolicyData=value=>{
   const reconcileScheduleTime = (officialValue, scheduleValue, evidence, keepScheduleFormat=false) => {
     const officialText=String(officialValue||'').trim();
     const scheduleText=String(scheduleValue||'').trim();
-    const official=timeParts(officialText), scheduled=timeParts(scheduleText);
+    const normalizeClock=value=>value.normalize('NFKC').replace(/(\d{1,2})\s*時\s*(\d{1,2})\s*分/g,
+      (_,h,m)=>h+':'+m.padStart(2,'0'));
+    const officialClock=normalizeClock(officialText);
+    const official=timeParts(officialClock), scheduled=timeParts(scheduleText);
     const rangeEnd=value=>{
       const text=value.normalize('NFKC');
       const clock=text.match(/(?:終演|終了)\s*(\d{1,2}:\d{2})/)?.[1] ||
         text.match(/(?:^|開演|開始)\s*\d{1,2}:\d{2}\s*[-〜～~–]\s*(\d{1,2}:\d{2})/)?.[1] || '';
       return clock && Number(clock.split(':')[0])<24 && Number(clock.split(':')[1])<60 ? clock.padStart(5,'0') : '';
     };
-    const officialEnd=rangeEnd(officialText), scheduleEnd=rangeEnd(scheduleText);
+    const officialEnd=rangeEnd(officialClock), scheduleEnd=rangeEnd(scheduleText);
     const differs=(a,b)=>a.length>0&&b.length>0&&JSON.stringify(a)!==JSON.stringify(b);
     const conflict=differs(official.starts,scheduled.starts)||differs(official.doors,scheduled.doors)||
       Boolean(officialEnd&&scheduleEnd&&officialEnd!==scheduleEnd);
@@ -125,6 +128,8 @@ const validPolicyData=value=>{
        (official.doors.some(door=>door>official.starts[0])||
         (officialEnd&&official.starts[0]>officialEnd)))
       return {time,conflict:true};
+    if(officialText&&!official.starts.length&&!official.doors.length&&!officialEnd&&
+       (scheduled.starts.length||scheduled.doors.length||scheduleEnd))return {time,conflict:true};
     const sameStart=official.starts.length===1&&scheduled.starts.length===1&&official.starts[0]===scheduled.starts[0];
     const doorsOnly=official.starts.length===0&&official.doors.length===1&&scheduled.starts.length===1;
     if(doorsOnly){
@@ -132,16 +137,20 @@ const validPolicyData=value=>{
       const start=scheduled.starts[0];
       // Do not create a contradictory time sequence from two sources.
       if(official.doors[0]<=start&&(!chosenEnd||start<=chosenEnd)){
-        time='開場'+official.doors[0]+'／開演'+start+(chosenEnd?'（終演'+chosenEnd+'）':'');
+        const simple=/^開場\s*\d{1,2}:\d{2}(?:\s*[/／]\s*(?:終演|終了)\s*\d{1,2}:\d{2})?$/.test(officialText);
+        const startText='開演'+start;
+        time=simple?'開場'+official.doors[0]+'／'+startText+(chosenEnd?'（終演'+chosenEnd+'）':''):
+          officialText+'／'+startText+(!officialEnd&&scheduleEnd?'（終演'+scheduleEnd+'）':'');
         supplement={start_time:start,...(!officialEnd&&scheduleEnd?{end_time:scheduleEnd}:{}),...evidence};
       }else return {time,conflict:true};
     }else if(!official.starts.length&&!official.doors.length&&officialEnd&&scheduled.starts.length===1){
       const start=scheduled.starts[0];
       if(start>officialEnd)return {time,conflict:true};
-      time='開演'+start+'（終演'+officialEnd+'）';
+      time=/^(?:終演|終了)\s*\d{1,2}:\d{2}$/.test(officialText)?
+        '開演'+start+'（終演'+officialEnd+'）':'開演'+start+'／'+officialText;
       supplement={start_time:start,...evidence};
     }else if(sameStart&&!officialEnd&&scheduleEnd&&scheduled.starts[0]<=scheduleEnd){
-      time=keepScheduleFormat&&!official.doors.length?scheduleText:officialText+'（終演'+scheduleEnd+'）';
+      time=keepScheduleFormat&&!official.doors.length&&/^(?:(?:開演|開始)\s*)?\d{1,2}:\d{2}\s*[-〜～~–]?$/.test(officialText)?scheduleText:officialText+'（終演'+scheduleEnd+'）';
       supplement={end_time:scheduleEnd,...evidence};
     }
     return {time,conflict,supplement};

@@ -1,4 +1,4 @@
-const CACHE='forum-calendar-v9-3-7-r12';
+const CACHE='forum-calendar-v9-3-7-r13';
 const AUTO_DATA='./events.json';
 const POLICY_DATA='./event-policy.json';
 const MANUAL_DATA='./manual_events.json';
@@ -7,8 +7,7 @@ const FUTURE_DATA='./verified_schedule_2026_12_2027_01.json';
 const FUTURE_SHA='42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1';
 const FUTURE_URL='https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf';
 const VERIFIED_SHA='78814855cb140f4d5fda740966838e5854dcb23212bbd838f3a0463e86c56e1b';
-const STATIC=['./','./index.html','./manifest.json','./icon-180.png','./icon-192.png','./icon-512.png','./manual-events.js','./verified-schedule.js','./verified-future-schedule.js','./manual-events.js?v=937-r12','./verified-schedule.js?v=937-r12','./verified-future-schedule.js?v=937-r12'];
-const OVERLAY_INTEGRITY={"./manual-events.js?v=937-r12":"sha256-z3jbyJZeXudAU/W6c5CG2VJkzVPf70vLih+4gMP5bXk=","./verified-schedule.js?v=937-r12":"sha256-7sm/5KV8VUHcHvtr9/dkOJSNnjTPcDIML/hbFHh64KQ=","./verified-future-schedule.js?v=937-r12":"sha256-jPAjUAxkM6LHCfUYb29egwWNlZP7h6bbTJC7RaeS9eM="};
+const STATIC=['./','./index.html','./manifest.json','./icon-180.png','./icon-192.png','./icon-512.png'];
 const PRECACHE_DATA=[AUTO_DATA,POLICY_DATA,MANUAL_DATA,VERIFIED_DATA,FUTURE_DATA];
 const DATA_PATHS=['/update-meta.json'];
 
@@ -199,12 +198,7 @@ self.addEventListener('install',e=>{
   e.waitUntil((async()=>{
     const cache=await caches.open(CACHE);
     try{
-      await cache.addAll(STATIC.filter(path=>!Object.hasOwn(OVERLAY_INTEGRITY,path)));
-      for(const [path,integrity] of Object.entries(OVERLAY_INTEGRITY)){
-        const response=await withForumDeadline(async signal=>fetch(path,{cache:'reload',integrity,signal}));
-        if(!response.ok)throw new Error('統合コード取得失敗: '+path);
-        await cache.put(path,response);
-      }
+      await cache.addAll(STATIC);
       await precacheValidatedData(cache);
     }catch(error){
       await caches.delete(CACHE);

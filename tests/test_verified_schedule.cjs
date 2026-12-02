@@ -149,6 +149,9 @@ assert.equal(namedEndResult.find(e=>e.id==='schedule-11-16').detail_review.statu
 
 // The earlier schedule must use the same conservative rules.
 for(const [time,expected,warning,start,end] of [
+  ['開演 16時30分','開演 16時30分',true,undefined,undefined],
+  ['午後の部','午後の部',true,undefined,undefined],
+  ['開演14:00（再入場不可）','開演14:00（再入場不可）（終演15:30）',false,undefined,'15:30'],
   ['終演15:30','開演14:00（終演15:30）',false,'14:00',undefined],
   ['終演16:00','開演14:00（終演16:00）',true,'14:00',undefined],
   ['開演未定','開演未定',true,undefined,undefined],
