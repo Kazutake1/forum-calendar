@@ -246,6 +246,20 @@ const validPolicyData=value=>{
     }
     return previousLinkInfo(event);
   };
+// Bound both the network response and body parsing; ignore a late completion.
+const withForumDeadline=async(task,timeoutMs=6000)=>{
+  const controller=new AbortController();
+  let timer;
+  try{
+    return await Promise.race([
+      Promise.resolve().then(()=>task(controller.signal)),
+      new Promise((_,reject)=>{timer=setTimeout(()=>{
+        controller.abort();reject(new Error('通信タイムアウト'));
+      },timeoutMs);})
+    ]);
+  }finally{clearTimeout(timer);}
+};
+  window.withForumDeadline=withForumDeadline;
   window.loadManualForumEvents = async () => {
   const status = document.querySelector('#autoUpdated');
   let stage = '取得';
@@ -255,12 +269,15 @@ const validPolicyData=value=>{
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         stage = '取得';
-        const response = await fetch(`./manual_events.json?ts=${Date.now()}-${attempt}`, { cache: 'no-store' });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        stage = 'JSON解析';
-        manual = await response.json();
-        usingCache = Boolean(response.headers && response.headers.get &&
-          response.headers.get('X-Forum-Manual-Cache') === 'stale');
+        const result=await withForumDeadline(async signal=>{
+          const response=await fetch(`./manual_events.json?ts=${Date.now()}-${attempt}`,{cache:'no-store',signal});
+          if(!response.ok)throw new Error(`HTTP ${response.status}`);
+          stage='JSON解析';
+          const data=await response.json();
+          return {data,usingCache:Boolean(response.headers&&response.headers.get&&response.headers.get('X-Forum-Manual-Cache')==='stale')};
+        },8000);
+        manual=result.data;
+        usingCache=result.usingCache;
         loaded = true;
         break;
       } catch (error) {
@@ -272,10 +289,12 @@ const validPolicyData=value=>{
     if (!loaded) {
       try {
         stage = '保存済みJSON解析';
-        const cached = window.caches && typeof window.caches.match === 'function'
-          ? await window.caches.match('./manual_events.json') : null;
-        if (cached && cached.ok) {
-          manual = await cached.json();
+        const saved=await withForumDeadline(async()=>{
+          const cached=window.caches&&typeof window.caches.match==='function'?await window.caches.match('./manual_events.json'):null;
+          return cached&&cached.ok?{data:await cached.json()}:null;
+        });
+        if(saved){
+          manual=saved.data;
           usingCache = true;
           loaded = true;
         }
