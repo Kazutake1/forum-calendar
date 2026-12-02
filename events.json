@@ -1124,11 +1124,60 @@
   {
     "date": "2027-03-18",
     "hall": "小ホール",
-    "time": "",
-    "title": "Morning Classic Vol.4",
+    "time": "開場09:40／開演10:00",
+    "title": "モーニングクラシックVol.4「コントラバスアンサンブル」",
     "price": "1,000円",
     "venues": [
       "小ホール"
+    ],
+    "source": "event_guide",
+    "source_type": "city_event_guide",
+    "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+    "source_verified": true,
+    "verified_fields": [
+      "date",
+      "title",
+      "hall",
+      "time"
+    ],
+    "field_sources": {
+      "title": {
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "verified": true,
+        "event_specific": false
+      },
+      "hall": {
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "verified": true,
+        "event_specific": false
+      },
+      "time": {
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "verified": true,
+        "event_specific": false
+      }
+    },
+    "previous_titles": [
+      "Morning Classic Vol.4"
+    ],
+    "official_change_history": [
+      {
+        "field": "title",
+        "previous": "Morning Classic Vol.4",
+        "official": "モーニングクラシックVol.4「コントラバスアンサンブル」",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "checked_at": "2026-12-02T12:01:54.573Z"
+      },
+      {
+        "field": "time",
+        "previous": "",
+        "official": "開場09:40／開演10:00",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "checked_at": "2026-12-02T12:01:54.573Z"
+      }
     ]
   },
   {
