@@ -99,6 +99,14 @@ assert.equal(unrelated.some(e=>e.id===unmapped.id),true);
 assert.equal(unrelated.some(e=>e.title===another.title&&e.time===another.time),true);
 // Missing fields must never erase verified schedule times.
 for(const [time,expected,warning,start,end] of [
+  ['終演18:55','開演16:30（終演18:55）',false,'16:30',undefined],
+  ['終演19:00','開演16:30（終演19:00）',true,'16:30',undefined],
+  ['終演16:00','終演16:00',true,undefined,undefined],
+  ['開演未定','開演未定',true,undefined,undefined],
+  ['開場16:00／開演未定','開場16:00／開演未定',true,undefined,undefined],
+  ['開演16:30／終演未定','開演16:30／終演未定',true,undefined,undefined],
+  ['開場17:00／開演16:30','開場17:00／開演16:30',true,undefined,undefined],
+  ['開演16:30／終演16:00','開演16:30／終演16:00',true,undefined,undefined],
   ['開場16:00','開場16:00／開演16:30（終演18:55）',false,'16:30','18:55'],
   ['開場16:00／終演19:00','開場16:00／開演16:30（終演19:00）',true,'16:30',undefined],
   ['','16:30-18:55',false,undefined,undefined],
