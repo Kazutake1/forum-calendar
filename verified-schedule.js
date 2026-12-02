@@ -237,22 +237,23 @@
   window.loadVerifiedForumSchedule = async () => {
     const status = document.querySelector('#autoUpdated');
     try {
-      let response = await fetch('./verified_schedule.json?ts=' + Date.now(), {cache:'no-store'});
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      let usingCache = Boolean(response.headers && response.headers.get &&
-        response.headers.get('X-Forum-Verified-Cache') === 'stale');
-      let verified = await response.json();
-      if (verified.source_pdf_sha256 !== sha) {
-        await refreshVerifiedWorker();
-        // Retry once only. Never apply mismatched or unverified schedule rows.
-        response = await fetch('./verified_schedule.json?ts=' + Date.now() + '-retry', {cache:'no-store'});
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        usingCache = Boolean(response.headers && response.headers.get &&
-          response.headers.get('X-Forum-Verified-Cache') === 'stale');
-        verified = await response.json();
-        if (verified.source_pdf_sha256 !== sha)
-          throw new Error('古い予定表キャッシュを取得しました。ページを再読み込みしてください');
+      let verified,usingCache,lastError;
+      for(let attempt=0;attempt<2;attempt++){
+        try{
+          const result=await window.withForumDeadline(async signal=>{
+            const response=await fetch('./verified_schedule.json?ts='+Date.now()+'-'+attempt,{cache:'no-store',signal});
+            if(!response.ok)throw new Error('HTTP '+response.status);
+            const data=await response.json();
+            return {data,usingCache:Boolean(response.headers&&response.headers.get&&response.headers.get('X-Forum-Verified-Cache')==='stale')};
+          },8000);
+          if(result.data?.source_pdf_sha256!==sha){
+            if(attempt===0)await window.withForumDeadline(()=>refreshVerifiedWorker(),3500).catch(()=>false);
+            throw new Error('古い予定表キャッシュを取得しました。ページを再読み込みしてください');
+          }
+          verified=result.data;usingCache=result.usingCache;break;
+        }catch(error){lastError=error;}
       }
+      if(!verified)throw lastError;
       const merged = window.applyForumEventOverlay(current => mergeVerifiedSchedule(current, verified));
       if (merged.reviewWarnings.length && status) {
         status.classList.add('stale');
