@@ -22,7 +22,7 @@ async function main() {
     addAll: async () => {},
   };
   const context = {
-    URL, Response, console,
+    URL, Response, console, AbortController, setTimeout, clearTimeout,
     self: {
       location: {origin: 'https://calendar.example'},
       addEventListener: (name, callback) => { handlers[name] = callback; },
@@ -156,7 +156,7 @@ async function main() {
   assert.ok(html.includes('let EVENTS=[];'), 'automatic events should start empty and come from events.json');
   assert.ok(html.includes('X-Forum-Events-Cache'), 'UI must detect saved automatic event data');
   assert.ok(swSource.includes("POLICY_DATA='./event-policy.json'"), 'shared event policy must be cached for offline use');
-  assert.ok(swSource.includes("const CACHE='forum-calendar-v9-3-7-r11'"), 'semantic validation changes must use a fresh cache generation');
+  assert.ok(swSource.includes("const CACHE='forum-calendar-v9-3-7-r12'"), 'semantic validation changes must use a fresh cache generation');
   const staticLine = swSource.split('\n').find(line => line.startsWith('const STATIC='));
   assert.ok(staticLine && !/AUTO_DATA|POLICY_DATA|MANUAL_DATA|VERIFIED_DATA|FUTURE_DATA/.test(staticLine),
     'semantic JSON data must not be blindly precached by cache.addAll');
@@ -264,10 +264,42 @@ async function main() {
   assert.deepEqual(retryPolicy.startup.window.FORUM_EVENT_POLICY,sourcePolicy);
   for(const [variable,filename] of [['script','manual-events.js'],['verified','verified-schedule.js'],['future','verified-future-schedule.js']]){
     const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,filename))).digest('base64');
-    assert.ok(html.includes(variable+".src = './"+filename+"?v=937-r11'"));
+    assert.ok(html.includes(variable+".src = './"+filename+"?v=937-r12'"));
     assert.ok(html.includes(variable+".integrity = 'sha256-"+hash+"'"));
-    assert.ok(staticLine.includes('./'+filename+'?v=937-r11'));
+    assert.ok(staticLine.includes('./'+filename+'?v=937-r12'));
   }
+
+  // A stalled network must fall back to validated data in the active generation.
+  const realFetch=context.fetch,realTimer=context.setTimeout,realMatch=context.caches.match;
+  mode='online';
+  await dispatchEvents('seed');
+  let abortedWorker=0,cacheScope='';
+  context.setTimeout=(fn)=>setTimeout(fn,1);
+  context.fetch=async(req,{signal})=>{signal.addEventListener('abort',()=>abortedWorker++);return new Promise(()=>{});};
+  context.caches.match=async(key,opts)=>{cacheScope=opts?.cacheName;return realMatch(key);};
+  const stalledWorker=await dispatchEvents('stalled');
+  assert.equal(stalledWorker.headers.get('X-Forum-Events-Cache'),'stale');
+  assert.deepEqual(await stalledWorker.json(),sourceEvents);
+  assert.equal(abortedWorker,1);
+  assert.equal(cacheScope,'forum-calendar-v9-3-7-r12');
+  context.fetch=realFetch;context.setTimeout=realTimer;context.caches.match=realMatch;
+  // A new worker must wait for old clients and verify script bytes before activation.
+  const opened=[],deleted=[],writes=[],fetches=[];
+  let skipped=0,claimed=0,installPromise;
+  const installHandlers={};
+  const installCtx={URL,Response,AbortController,setTimeout,clearTimeout,console,
+    self:{location:{origin:'https://calendar.example'},addEventListener:(name,fn)=>installHandlers[name]=fn,
+      skipWaiting:()=>skipped++,clients:{claim:()=>{claimed++;}}},
+    caches:{open:async name=>{opened.push(name);return {addAll:async()=>{},put:async(path)=>writes.push(path)};},
+      delete:async name=>deleted.push(name),keys:async()=>['forum-calendar-v9-3-7-r11','forum-calendar-v9-3-7-r12']},
+    fetch:async(path,opts)=>{fetches.push([path,opts.integrity]);throw new Error('synthetic bad script');}};
+  vm.createContext(installCtx);vm.runInContext(swSource,installCtx);
+  installHandlers.install({waitUntil:p=>installPromise=p});
+  await assert.rejects(installPromise,/synthetic bad script/);
+  assert.equal(skipped,0);
+  assert.equal(claimed,0);
+  assert.deepEqual(deleted,['forum-calendar-v9-3-7-r12']);
+  assert.ok(fetches[0][1].startsWith('sha256-'));
 
   console.log('PASS: events.json is the single source and shared event policy is available before offline overlays');
 }
