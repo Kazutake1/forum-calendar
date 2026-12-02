@@ -1,11 +1,24 @@
 /* Manual events overlay. Never writes to or replaces events.json. */
 (() => {
   'use strict';
+// BEGIN SOURCE GUARDS V1 (identical in page, worker and manual overlay)
+const validHttpsUrl=value=>{
+  if(typeof value!=='string'||value!==value.trim()||!/^https:\/\//i.test(value)||/[\u0000-\u001f\u007f\\]/.test(value))return false;
+  try{const u=new URL(value);return u.protocol==='https:'&&Boolean(u.hostname)&&!u.username&&!u.password&&!u.port;}
+  catch(_){return false;}
+};
+const canonicalPolicy=value=>value===null||typeof value!=='object'?JSON.stringify(value):
+  Array.isArray(value)?'['+value.map(canonicalPolicy).join(',')+']':
+  '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+canonicalPolicy(value[key])).join(',')+'}';
+const validPolicyData=value=>{
+  // V1 is the explicitly approved source hierarchy. Host or field changes
+  // require a reviewed policy/code update; unknown properties fail closed.
+  try{return canonicalPolicy(value)==="{\"city_host\":\"www.city.inazawa.aichi.jp\",\"manual_source_types\":[\"x\",\"city_official\",\"city_schedule\",\"city_event_guide\",\"city_event_calendar\",\"event_official\",\"organizer\",\"promoter\",\"other\"],\"merge_fields\":[\"date\",\"title\",\"hall\",\"time\",\"price\",\"official_url\"],\"schema_version\":1,\"source_groups\":[{\"forbidden_hosts\":[\"x.com\",\"www.x.com\",\"twitter.com\",\"www.twitter.com\"],\"name\":\"event_specific_official\",\"rank\":4,\"require_event_specific\":true,\"source_types\":[\"event_official\",\"organizer\",\"promoter\"]},{\"hosts\":[\"www.city.inazawa.aichi.jp\"],\"name\":\"city_event_guide\",\"rank\":3,\"source_types\":[\"city_event_guide\",\"event_guide\"]},{\"hosts\":[\"www.city.inazawa.aichi.jp\"],\"name\":\"city_official\",\"rank\":2,\"source_types\":[\"city_schedule\",\"city_official\",\"city_event_calendar\"]},{\"hosts\":[\"x.com\",\"www.x.com\",\"twitter.com\",\"www.twitter.com\"],\"name\":\"x\",\"rank\":1,\"source_types\":[\"x\"]}],\"x_hosts\":[\"x.com\",\"www.x.com\",\"twitter.com\",\"www.twitter.com\"]}";}
+  catch(_){return false;}
+};
+// END SOURCE GUARDS V1
   const POLICY=window.FORUM_EVENT_POLICY;
-  if(!POLICY||POLICY.schema_version!==1||typeof POLICY.city_host!=='string'||
-     !Array.isArray(POLICY.x_hosts)||!Array.isArray(POLICY.merge_fields)||
-     !Array.isArray(POLICY.manual_source_types)||!Array.isArray(POLICY.source_groups))
-    throw new Error('イベント出典ポリシーの形式が不正です');
+  if(!validPolicyData(POLICY))throw new Error('イベント出典ポリシーの形式が不正です');
   const CITY_HOST=POLICY.city_host;
   const X_HOSTS=new Set(POLICY.x_hosts);
   const MERGE_FIELDS=[...POLICY.merge_fields];
@@ -26,10 +39,8 @@
     return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
   };
   const sourceUrl = event => {
-    try {
-      const u = new URL(event.source_url || event.official_url || '');
-      return u.protocol === 'https:' ? u.href : '';
-    } catch (_) { return ''; }
+    const value=event.source_url||event.official_url||'';
+    return validHttpsUrl(value)?new URL(value).href:'';
   };
   const verifiedCity = event => {
     const url=sourceUrl(event);
@@ -50,7 +61,7 @@
     const info=fieldEvidence(e,field);
     if(info.verified!==true)return 0;
     let url;
-    try{url=new URL(info.source_url);if(url.protocol!=='https:')return 0;}catch(_){return 0;}
+    try{if(!validHttpsUrl(info.source_url))return 0;url=new URL(info.source_url);}catch(_){return 0;}
     const kind=String(info.source_type||'');
     for(const group of SOURCE_GROUPS){
       if(!group.source_types.has(kind))continue;
@@ -161,8 +172,7 @@
     }
     ids.add(raw.id);
     if(raw.match){
-        let good=false;
-        try{good=new URL(raw.match.evidence_url).protocol==='https:';}catch(_){}
+        const good=validHttpsUrl(raw.match.evidence_url);
         if(!validDate(raw.match.date)||typeof raw.match.title!=='string'||
            !raw.match.title.trim()||raw.match.confirmed!==true||!good||
            (raw.match.correct_fields!==undefined&&(!Array.isArray(raw.match.correct_fields)||
@@ -170,8 +180,7 @@
           throw new Error('重複照合には確認済みの公演と根拠URLが必要です');
       }
       if(raw.distinct_performance){
-        let good=false;
-        try{good=new URL(raw.distinct_performance_evidence_url).protocol==='https:';}catch(_){}
+        const good=validHttpsUrl(raw.distinct_performance_evidence_url);
         if(raw.match||typeof raw.performance_id!=='string'||!raw.performance_id.trim()||!good)
           throw new Error('別公演には固有IDと根拠URLが必要です');
       }
@@ -231,7 +240,7 @@
   window.mergeForumEvents = merge;
   const previousLinkInfo = linkInfo;
   linkInfo = function(event) {
-    if (event._manualSourceUrl && !CITY_SOURCE_TYPES.has(event._manualSourceType)) {
+    if (validHttpsUrl(event._manualSourceUrl) && !CITY_SOURCE_TYPES.has(event._manualSourceType)) {
       return { url: event._manualSourceUrl,
         label: event._manualSourceType === 'x' ? '出典のX投稿' : 'イベントの出典' };
     }
