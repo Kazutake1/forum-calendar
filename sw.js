@@ -1,4 +1,4 @@
-const CACHE='forum-calendar-v9-3-7-r11';
+const CACHE='forum-calendar-v9-3-7-r12';
 const AUTO_DATA='./events.json';
 const POLICY_DATA='./event-policy.json';
 const MANUAL_DATA='./manual_events.json';
@@ -7,7 +7,8 @@ const FUTURE_DATA='./verified_schedule_2026_12_2027_01.json';
 const FUTURE_SHA='42bbd47077a27dd8cc51b12c0cd7012dd83723e20b4dae3d3dd5fbff0f66b1a1';
 const FUTURE_URL='https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event2612-2701.pdf';
 const VERIFIED_SHA='78814855cb140f4d5fda740966838e5854dcb23212bbd838f3a0463e86c56e1b';
-const STATIC=['./','./index.html','./manifest.json','./icon-180.png','./icon-192.png','./icon-512.png','./manual-events.js','./verified-schedule.js','./verified-future-schedule.js','./manual-events.js?v=937-r11','./verified-schedule.js?v=937-r11','./verified-future-schedule.js?v=937-r11'];
+const STATIC=['./','./index.html','./manifest.json','./icon-180.png','./icon-192.png','./icon-512.png','./manual-events.js','./verified-schedule.js','./verified-future-schedule.js','./manual-events.js?v=937-r12','./verified-schedule.js?v=937-r12','./verified-future-schedule.js?v=937-r12'];
+const OVERLAY_INTEGRITY={"./manual-events.js?v=937-r12":"sha256-z3jbyJZeXudAU/W6c5CG2VJkzVPf70vLih+4gMP5bXk=","./verified-schedule.js?v=937-r12":"sha256-7sm/5KV8VUHcHvtr9/dkOJSNnjTPcDIML/hbFHh64KQ=","./verified-future-schedule.js?v=937-r12":"sha256-jPAjUAxkM6LHCfUYb29egwWNlZP7h6bbTJC7RaeS9eM="};
 const PRECACHE_DATA=[AUTO_DATA,POLICY_DATA,MANUAL_DATA,VERIFIED_DATA,FUTURE_DATA];
 const DATA_PATHS=['/update-meta.json'];
 
@@ -122,6 +123,19 @@ const validFutureData=data=>{
     Array.from({length:24},(_,i)=>'schedule-12-'+String(i+1).padStart(2,'0')).every(id=>ids.has(id))&&
     Array.from({length:21},(_,i)=>'schedule-01-'+String(i+1).padStart(2,'0')).every(id=>ids.has(id));
 };
+// Bound both the network response and body parsing; ignore a late completion.
+const withForumDeadline=async(task,timeoutMs=6000)=>{
+  const controller=new AbortController();
+  let timer;
+  try{
+    return await Promise.race([
+      Promise.resolve().then(()=>task(controller.signal)),
+      new Promise((_,reject)=>{timer=setTimeout(()=>{
+        controller.abort();reject(new Error('通信タイムアウト'));
+      },timeoutMs);})
+    ]);
+  }finally{clearTimeout(timer);}
+};
 const jsonHeaders=staleHeader=>({
   'Content-Type':'application/json; charset=utf-8',
   ...(staleHeader?{[staleHeader]:'stale'}:{})
@@ -139,13 +153,13 @@ const putValidated=async(cacheKey,body)=>{
 };
 const fetchValidated=async(req,cacheKey,validator,staleHeader,label)=>{
   try{
-    const body=await readValidatedBody(await fetch(req,{cache:'no-store'}),validator,label);
+    const body=await withForumDeadline(async signal=>readValidatedBody(await fetch(req,{cache:'no-store',signal}),validator,label));
     try{await putValidated(cacheKey,body);}
     catch(cacheError){console.warn(label+'のキャッシュ保存を省略',cacheError);}
     return new Response(body,{status:200,headers:jsonHeaders()});
   }catch(error){
     try{
-      const cached=await caches.match(cacheKey);
+      const cached=await caches.match(cacheKey,{cacheName:CACHE});
       if(cached&&cached.ok){
         const body=await cached.text();
         const data=JSON.parse(body);
@@ -157,15 +171,15 @@ const fetchValidated=async(req,cacheKey,validator,staleHeader,label)=>{
 };
 const cachedValidatedPolicy=async()=>{
   try{
-    const cached=await caches.match(POLICY_DATA);
+    const cached=await caches.match(POLICY_DATA,{cacheName:CACHE});
     if(!cached||!cached.ok)return null;
     const policy=JSON.parse(await cached.text());
     return validPolicyData(policy)?policy:null;
   }catch(_){return null;}
 };
 const precacheValidatedData=async cache=>{
-  const policyBody=await readValidatedBody(
-    await fetch(POLICY_DATA,{cache:'no-store'}),validPolicyData,'イベント出典ポリシー');
+  const policyBody=await withForumDeadline(async signal=>readValidatedBody(
+    await fetch(POLICY_DATA,{cache:'no-store',signal}),validPolicyData,'イベント出典ポリシー'));
   const policy=JSON.parse(policyBody);
   await cache.put(POLICY_DATA,new Response(policyBody,{status:200,headers:jsonHeaders()}));
   const targets=[
@@ -175,20 +189,30 @@ const precacheValidatedData=async cache=>{
     [FUTURE_DATA,validFutureData,'12月・1月確認済み予定表']
   ];
   for(const [path,validator,label] of targets){
-    const body=await readValidatedBody(await fetch(path,{cache:'no-store'}),validator,label);
+    const body=await withForumDeadline(async signal=>readValidatedBody(await fetch(path,{cache:'no-store',signal}),validator,label));
     await cache.put(path,new Response(body,{status:200,headers:jsonHeaders()}));
   }
 };
 
 self.addEventListener('install',e=>{
-  self.skipWaiting();
+  // Let the previous worker finish serving existing clients before activation.
   e.waitUntil((async()=>{
     const cache=await caches.open(CACHE);
-    await cache.addAll(STATIC);
-    await precacheValidatedData(cache);
+    try{
+      await cache.addAll(STATIC.filter(path=>!Object.hasOwn(OVERLAY_INTEGRITY,path)));
+      for(const [path,integrity] of Object.entries(OVERLAY_INTEGRITY)){
+        const response=await withForumDeadline(async signal=>fetch(path,{cache:'reload',integrity,signal}));
+        if(!response.ok)throw new Error('統合コード取得失敗: '+path);
+        await cache.put(path,response);
+      }
+      await precacheValidatedData(cache);
+    }catch(error){
+      await caches.delete(CACHE);
+      throw error;
+    }
   })());
 });
-self.addEventListener('activate',e=>{e.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('forum-calendar-')&&k!==CACHE).map(k=>caches.delete(k))))]))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('forum-calendar-')&&k!==CACHE).map(k=>caches.delete(k)))))});
 self.addEventListener('fetch',e=>{
   const req=e.request;if(req.method!=='GET')return;
   const url=new URL(req.url);if(url.origin!==self.location.origin)return;
@@ -221,7 +245,7 @@ self.addEventListener('fetch',e=>{
   // Overlay scripts must not receive HTML or another cached generation.
   if(/\/(manual-events|verified-schedule|verified-future-schedule)\.js$/.test(url.pathname)){
     e.respondWith((async()=>{
-      const cached=await caches.match(req);
+      const cached=await caches.match(req,{cacheName:CACHE});
       if(cached&&cached.ok)return cached;
       return fetch(req,{cache:'no-store'});
     })());
@@ -229,5 +253,5 @@ self.addEventListener('fetch',e=>{
   }
   const isData=DATA_PATHS.some(p=>url.pathname.endsWith(p));
   if(isData){e.respondWith(fetch(req,{cache:'no-store'}));return;}
-  e.respondWith(fetch(req,{cache:'no-store'}).then(r=>{if(r&&r.ok){const c=r.clone();caches.open(CACHE).then(x=>x.put(req,c))}return r}).catch(()=>caches.match(req,{ignoreSearch:true}).then(r=>r||caches.match('./index.html'))));
+  e.respondWith(fetch(req,{cache:'no-store'}).then(r=>{if(r&&r.ok){const c=r.clone();caches.open(CACHE).then(x=>x.put(req,c))}return r}).catch(()=>caches.match(req,{ignoreSearch:true,cacheName:CACHE}).then(r=>r||caches.match('./index.html',{cacheName:CACHE}))));
 });
