@@ -97,4 +97,32 @@ const another={date:unmapped.date,hall:unmapped.hall,title:unmapped.title,time:'
 const unrelated=ctx.window.mergeFutureForumSchedule(base.concat([another]),future);
 assert.equal(unrelated.some(e=>e.id===unmapped.id),true);
 assert.equal(unrelated.some(e=>e.title===another.title&&e.time===another.time),true);
+// Missing fields must never erase verified schedule times.
+for(const [time,expected,warning,start,end] of [
+  ['終演18:55','開演16:30（終演18:55）',false,'16:30',undefined],
+  ['終演19:00','開演16:30（終演19:00）',true,'16:30',undefined],
+  ['終演16:00','終演16:00',true,undefined,undefined],
+  ['開演未定','開演未定',true,undefined,undefined],
+  ['開場16:00／開演未定','開場16:00／開演未定',true,undefined,undefined],
+  ['開演16:30／終演未定','開演16:30／終演未定',true,undefined,undefined],
+  ['開場17:00／開演16:30','開場17:00／開演16:30',true,undefined,undefined],
+  ['開演16:30／終演16:00','開演16:30／終演16:00',true,undefined,undefined],
+  ['開場16:00（入場は整理券順）','開場16:00（入場は整理券順）／開演16:30（終演18:55）',false,'16:30','18:55'],
+  ['開場16:00','開場16:00／開演16:30（終演18:55）',false,'16:30','18:55'],
+  ['開場16:00／終演19:00','開場16:00／開演16:30（終演19:00）',true,'16:30',undefined],
+  ['','16:30-18:55',false,undefined,undefined],
+  ['   ','16:30-18:55',false,undefined,undefined],
+  ['開場17:00','開場17:00',true,undefined,undefined],
+  ['16:30〜','16:30〜（終演18:55）',false,undefined,'18:55']
+]){
+  const input=base.map(e=>e.date==='2026-12-13'&&e.hall==='大ホール'?{...e,time}:e);
+  const result=ctx.window.mergeFutureForumSchedule(input,future);
+  const row=result.find(e=>e.id==='schedule-12-10');
+  assert.equal(result.length,all.length);
+  assert.equal(row.time,expected);
+  assert.equal(row.detail_review?.status==='要確認',warning);
+  assert.equal(row.time_supplement?.start_time,start);
+  assert.equal(row.time_supplement?.end_time,end);
+  if(!time.trim())assert.equal(row.field_sources.time.source_type,'city_schedule');
+}
 console.log('PASS: 45 verified future rows; reviewed changes merge, unknown performances remain separate');

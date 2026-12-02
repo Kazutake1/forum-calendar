@@ -13,7 +13,7 @@ async function main(){
     addAll:async()=>{}
   };
   const ctx={
-    URL,Response,console,
+    URL,Response,console,AbortController,setTimeout,clearTimeout,
     self:{location:{origin:'https://calendar.example'},
       addEventListener:(type,listener)=>{handlers[type]=listener;},
       clients:{claim:async()=>{}},skipWaiting:()=>{}},

@@ -124,8 +124,22 @@ const lower={...schedulePrice,match:{...correctedGuide.match,time:'開場17:30�
 assert.equal(merge(result,[lower])[0].time,result[0].time);
 
 const indexHtml = fs.readFileSync('index.html','utf8');
-assert.ok(indexHtml.includes("e.source_type==='city_event_guide'&&e.source_url"));
-assert.ok(indexHtml.includes("label:'会館公式イベント案内'"));
+// Verify link behavior instead of requiring a particular implementation string.
+const linkGuardCode=indexHtml.slice(indexHtml.indexOf('const safeHref='),indexHtml.indexOf('const venuesOf='));
+const sharedGuardCode=indexHtml.match(/\/\/ BEGIN SOURCE GUARDS V1[\s\S]*?\/\/ END SOURCE GUARDS V1/)[0];
+const linkCode=indexHtml.slice(indexHtml.indexOf('const DIRECT_LINKS='),indexHtml.indexOf('function googleUrl'));
+const linkContext={URL,URLS:{events:'https://www.city.inazawa.aichi.jp/ica/0000002507.html',schedule:'https://www.city.inazawa.aichi.jp/ica/0000004875.html'}};
+vm.createContext(linkContext);
+vm.runInContext(sharedGuardCode+'\n'+linkGuardCode+'\n'+linkCode,linkContext);
+linkContext.event={date:'2026-11-05',title:'模擬催事',source_type:'city_event_guide',source_url:'https://www.city.inazawa.aichi.jp/ica/0000002507.html'};
+assert.equal(vm.runInContext('linkInfo(event).url',linkContext),linkContext.event.source_url);
+assert.equal(vm.runInContext('linkInfo(event).label',linkContext),'会館公式イベント案内');
+for(const source_url of ['https://example.org/fake','https://user:pass@www.city.inazawa.aichi.jp/ica/test','https://www.city.inazawa.aichi.jp:444/ica/test']){
+  linkContext.event={...linkContext.event,source_url};
+  assert.equal(vm.runInContext('linkInfo(event).url',linkContext),linkContext.URLS.events);
+}
+linkContext.event={...linkContext.event,official_url:'https://example.org/show'};
+assert.equal(vm.runInContext('linkInfo(event).url',linkContext),'https://example.org/show');
 
 // Equal-tier reports with the same start are compatible even when only one gives door time.
 result=merge([base('開演18:00',{source_type:'city_schedule',source_url:'https://www.city.inazawa.aichi.jp/ica/0000002507.html',source_verified:true,verified_fields:['time']})],
@@ -167,7 +181,7 @@ async function testManualRecovery() {
   const makePage = (fetcher, cached) => {
     const status = { textContent: '自動更新済み', classList: { add() {} } };
     let refreshed = 0;
-    const page = { window: { FORUM_EVENT_POLICY: policy, caches: { match: async () => cached } }, URL, console,
+    const page = { window: { FORUM_EVENT_POLICY: policy, caches: { match: async () => cached } }, URL, console, AbortController, setTimeout, clearTimeout,
       EVENTS: publishedAuto.slice(), refresh: () => { refreshed++; },
       linkInfo: () => ({ url: '#', label: 'test' }),
       document: { querySelector: () => status }, fetch: fetcher };
@@ -218,6 +232,17 @@ async function testManualRecovery() {
   await noBodyOrCache.page.window.loadManualForumEvents();
   assert.equal(noBodyOrCache.page.EVENTS.length, publishedAuto.length);
   assert.ok(noBodyOrCache.status.textContent.includes('JSON解析失敗（Load failed）'));
+  let hungAttempts=0,aborted=0;
+  const hung=makePage(async(url,{signal})=>{
+    if(hungAttempts++===0){signal.addEventListener('abort',()=>aborted++);return new Promise(()=>{});}
+    return response;
+  },null);
+  let scheduled=0;
+  hung.page.setTimeout=(fn,ms)=>setTimeout(fn,scheduled++===0?1:ms);
+  await hung.page.window.loadManualForumEvents();
+  assert.equal(hungAttempts,2);
+  assert.equal(aborted,1);
+  assert.equal(hung.page.EVENTS.length,publishedMerged.length);
   console.log('Manual recovery integration tests passed.');
 }
 testManualRecovery().catch(e => { console.error(e); process.exitCode = 1; });
@@ -230,7 +255,7 @@ async function testManualServiceWorker() {
     const sw = vm.createContext({
       self: { location: { origin: 'https://calendar.example' },
         addEventListener: (name, fn) => { listeners[name] = fn; } },
-      URL, Response, Headers, console, fetch: fetcher,
+      URL, Response, Headers, console, fetch: fetcher, AbortController, setTimeout, clearTimeout,
       caches: { match: async key => {
           if (String(key) === './event-policy.json') return policyCached.clone();
           return cached && typeof cached.clone === 'function' ? cached.clone() : cached;

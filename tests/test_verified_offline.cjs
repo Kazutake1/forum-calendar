@@ -9,7 +9,7 @@ async function main() {
   const handlers = {};
   let mode='offline';
   const context = {
-    URL, Response, console,
+    URL, Response, console, AbortController, setTimeout, clearTimeout,
     self:{location:{origin:'https://calendar.example'},
       addEventListener:(name,callback)=>handlers[name]=callback},
     caches:{match:async key=>key==='./verified_schedule.json'
