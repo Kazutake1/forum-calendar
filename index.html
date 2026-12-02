@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Keep the inline script hash in sync; CI verifies the exact script bytes. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-L6/vgkv5kxtSBBIUyH1zlZgQLFQAR95l05xJSJh0HMM='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Tl16t8vkWOiun2EBnIAHtyIP2F/DMMCaK+tJcloZpd8='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -388,18 +388,18 @@ loadAutoData().then(async () => {
     return;
   }
   const script = document.createElement('script');
-  script.src = './manual-events.js?v=937-r11';
-script.integrity = 'sha256-YPRorA2b66C+lsGZKyj2ZkGGkI7n+k8MIuDpxDX8Wfc=';
+  script.src = './manual-events.js?v=937-r12';
+script.integrity = 'sha256-z3jbyJZeXudAU/W6c5CG2VJkzVPf70vLih+4gMP5bXk=';
   script.onload = async () => {
     await window.loadManualForumEvents();
     const verified = document.createElement('script');
-    verified.src = './verified-schedule.js?v=937-r11';
-verified.integrity = 'sha256-xn4q30UdJ2vORTjF8v6eLVMmxF6A8TGQQtJ6ZKe38lc=';
+    verified.src = './verified-schedule.js?v=937-r12';
+verified.integrity = 'sha256-7sm/5KV8VUHcHvtr9/dkOJSNnjTPcDIML/hbFHh64KQ=';
     verified.onload = async () => {
       await window.loadVerifiedForumSchedule();
       const future = document.createElement('script');
-      future.src = './verified-future-schedule.js?v=937-r11';
-future.integrity = 'sha256-1YLei0tg6B6HnC3a6TmipAGmD4o+qQWz4kM3EFlZ20g=';
+      future.src = './verified-future-schedule.js?v=937-r12';
+future.integrity = 'sha256-jPAjUAxkM6LHCfUYb29egwWNlZP7h6bbTJC7RaeS9eM=';
       future.onload = () => window.loadFutureForumSchedule();
       future.onerror = () => {
         const status = document.querySelector('#autoUpdated');
@@ -423,7 +423,7 @@ future.integrity = 'sha256-1YLei0tg6B6HnC3a6TmipAGmD4o+qQWz4kM3EFlZ20g=';
   document.body.appendChild(script);
 });
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js?v=937-r11',{updateViaCache:'none'}).catch(error=>console.warn('オフライン機能の登録失敗',error));
+  navigator.serviceWorker.register('./sw.js?v=937-r12',{updateViaCache:'none'}).catch(error=>console.warn('オフライン機能の登録失敗',error));
 }
 </script>
 </body></html>
