@@ -1,4 +1,4 @@
-const CACHE='forum-calendar-v9-3-7-r9';
+const CACHE='forum-calendar-v9-3-7-r10';
 const AUTO_DATA='./events.json';
 const POLICY_DATA='./event-policy.json';
 const MANUAL_DATA='./manual_events.json';
@@ -16,10 +16,22 @@ const validDate=value=>{
   const date=new Date(value+'T00:00:00Z');
   return !Number.isNaN(date.getTime())&&date.toISOString().slice(0,10)===value;
 };
+// BEGIN SOURCE GUARDS V1 (identical in page, worker and manual overlay)
 const validHttpsUrl=value=>{
-  try{const url=new URL(String(value||''));return url.protocol==='https:'&&Boolean(url.hostname);}
+  if(typeof value!=='string'||value!==value.trim()||!/^https:\/\//i.test(value)||/[\u0000-\u001f\u007f\\]/.test(value))return false;
+  try{const u=new URL(value);return u.protocol==='https:'&&Boolean(u.hostname)&&!u.username&&!u.password&&!u.port;}
   catch(_){return false;}
 };
+const canonicalPolicy=value=>value===null||typeof value!=='object'?JSON.stringify(value):
+  Array.isArray(value)?'['+value.map(canonicalPolicy).join(',')+']':
+  '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+canonicalPolicy(value[key])).join(',')+'}';
+const validPolicyData=value=>{
+  // V1 is the explicitly approved source hierarchy. Host or field changes
+  // require a reviewed policy/code update; unknown properties fail closed.
+  try{return canonicalPolicy(value)==="{\"city_host\":\"www.city.inazawa.aichi.jp\",\"manual_source_types\":[\"x\",\"city_official\",\"city_schedule\",\"city_event_guide\",\"city_event_calendar\",\"event_official\",\"organizer\",\"promoter\",\"other\"],\"merge_fields\":[\"date\",\"title\",\"hall\",\"time\",\"price\",\"official_url\"],\"schema_version\":1,\"source_groups\":[{\"forbidden_hosts\":[\"x.com\",\"www.x.com\",\"twitter.com\",\"www.twitter.com\"],\"name\":\"event_specific_official\",\"rank\":4,\"require_event_specific\":true,\"source_types\":[\"event_official\",\"organizer\",\"promoter\"]},{\"hosts\":[\"www.city.inazawa.aichi.jp\"],\"name\":\"city_event_guide\",\"rank\":3,\"source_types\":[\"city_event_guide\",\"event_guide\"]},{\"hosts\":[\"www.city.inazawa.aichi.jp\"],\"name\":\"city_official\",\"rank\":2,\"source_types\":[\"city_schedule\",\"city_official\",\"city_event_calendar\"]},{\"hosts\":[\"x.com\",\"www.x.com\",\"twitter.com\",\"www.twitter.com\"],\"name\":\"x\",\"rank\":1,\"source_types\":[\"x\"]}],\"x_hosts\":[\"x.com\",\"www.x.com\",\"twitter.com\",\"www.twitter.com\"]}";}
+  catch(_){return false;}
+};
+// END SOURCE GUARDS V1
 const validAutoData=data=>Array.isArray(data)&&data.length>0&&data.every(event=>
   event&&typeof event==='object'&&!Array.isArray(event)&&validDate(event.date)&&
   typeof event.title==='string'&&event.title.trim().length>=2&&
@@ -28,59 +40,6 @@ const validAutoData=data=>Array.isArray(data)&&data.length>0&&data.every(event=>
   (event.price===undefined||typeof event.price==='string')&&
   (event.venues===undefined||(Array.isArray(event.venues)&&event.venues.every(v=>typeof v==='string'&&Boolean(v.trim()))))
 );
-const uniqueNonEmptyStrings=values=>Array.isArray(values)&&values.length>0&&
-  values.every(value=>typeof value==='string'&&Boolean(value.trim()))&&new Set(values).size===values.length;
-const validHostName=value=>{
-  if(typeof value!=='string'||!value||/[\\/:\s]/.test(value))return false;
-  try{return new URL('https://'+value).hostname===value;}catch(_){return false;}
-};
-const validPolicyData=data=>{
-  if(!data||typeof data!=='object'||Array.isArray(data)||data.schema_version!==1||
-     !validHostName(data.city_host)||!uniqueNonEmptyStrings(data.x_hosts)||
-     data.x_hosts.some(host=>!validHostName(host))||
-     !uniqueNonEmptyStrings(data.merge_fields)||
-     !uniqueNonEmptyStrings(data.manual_source_types)||
-     !Array.isArray(data.source_groups)||data.source_groups.length!==4)return false;
-
-  const expectedMergeFields=['date','title','hall','time','price','official_url'];
-  if(data.merge_fields.length!==expectedMergeFields.length||
-     data.merge_fields.some((field,index)=>field!==expectedMergeFields[index]))return false;
-
-  const groups=new Map();
-  const sourceTypes=new Set();
-  for(const group of data.source_groups){
-    if(!group||typeof group!=='object'||Array.isArray(group)||typeof group.name!=='string'||
-       groups.has(group.name)||!Number.isInteger(group.rank)||!uniqueNonEmptyStrings(group.source_types)||
-       (group.hosts!==undefined&&(!uniqueNonEmptyStrings(group.hosts)||group.hosts.some(host=>!validHostName(host))))||
-       (group.forbidden_hosts!==undefined&&(!uniqueNonEmptyStrings(group.forbidden_hosts)||
-         group.forbidden_hosts.some(host=>!validHostName(host)))))return false;
-    for(const sourceType of group.source_types){
-      if(sourceTypes.has(sourceType))return false;
-      sourceTypes.add(sourceType);
-    }
-    groups.set(group.name,group);
-  }
-
-  const official=groups.get('event_specific_official');
-  const guide=groups.get('city_event_guide');
-  const city=groups.get('city_official');
-  const x=groups.get('x');
-  if(!official||official.rank!==4||official.require_event_specific!==true||
-     !Array.isArray(official.forbidden_hosts)||!data.x_hosts.every(host=>official.forbidden_hosts.includes(host))||
-     !['event_official','organizer','promoter'].every(type=>official.source_types.includes(type)))return false;
-  if(!guide||guide.rank!==3||!Array.isArray(guide.hosts)||!guide.hosts.includes(data.city_host)||
-     !['city_event_guide','event_guide'].every(type=>guide.source_types.includes(type)))return false;
-  if(!city||city.rank!==2||!Array.isArray(city.hosts)||!city.hosts.includes(data.city_host)||
-     !['city_official','city_schedule','city_event_calendar']
-       .every(type=>city.source_types.includes(type)))return false;
-  if(!x||x.rank!==1||!Array.isArray(x.hosts)||!data.x_hosts.every(host=>x.hosts.includes(host))||
-     !x.source_types.includes('x'))return false;
-
-  const requiredManual=['x','city_official','city_schedule','city_event_guide','city_event_calendar',
-    'event_official','organizer','promoter','other'];
-  if(!requiredManual.every(type=>data.manual_source_types.includes(type)))return false;
-  return data.manual_source_types.every(type=>type==='other'||sourceTypes.has(type));
-};
 const validManualData=(data,policy)=>{
   if(!validPolicyData(policy)||!Array.isArray(data))return false;
   const ids=new Set(),allowedTypes=new Set(policy.manual_source_types),xHosts=new Set(policy.x_hosts);
