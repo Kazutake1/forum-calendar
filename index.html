@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Keep the inline script hash in sync; CI verifies the exact script bytes. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-RwO1LYdEKGvq0bewdiPOQ2wt6Br6Si22zOqz8RO0FKo='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-L6/vgkv5kxtSBBIUyH1zlZgQLFQAR95l05xJSJh0HMM='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -295,35 +295,59 @@ if(themeBtn)themeBtn.onclick=()=>{
   applyTheme(themeMode);
 };
 
+// The deadline includes consumption and validation of the response body.
+async function fetchStartupJson(path,validate,attempts=2,timeoutMs=8000){
+  let lastError;
+  for(let attempt=0;attempt<attempts;attempt++){
+    const controller=new AbortController();
+    let timer;
+    try{
+      const request=(async()=>{
+        const response=await fetch(path+'?ts='+Date.now()+'-'+attempt,{cache:'no-store',signal:controller.signal});
+        if(!response.ok)throw new Error(path+': HTTP '+response.status);
+        const data=await response.json();
+        if(!validate(data))throw new Error(path+': 内容検証に失敗しました');
+        return {data,headers:response.headers};
+      })();
+      const deadline=new Promise((_,reject)=>{
+        timer=setTimeout(()=>{controller.abort();reject(new Error(path+': タイムアウト'));},timeoutMs);
+      });
+      return await Promise.race([request,deadline]);
+    }catch(error){lastError=error;}
+    finally{clearTimeout(timer);}
+  }
+  throw lastError;
+}
 async function loadAutoData(){
   const el=document.querySelector('#autoUpdated');
-  const [eventsResult,metaResult]=await Promise.allSettled([
-    fetch('./events.json?ts='+Date.now(),{cache:'no-store'}).then(async r=>{
-      if(!r.ok)throw new Error(`events.json: HTTP ${r.status}`);
-      const data=await r.json();
-      if(!validAutoData(data))throw new Error('events.json: イベント配列が空または不正です');
-      return {data,usingCache:Boolean(r.headers&&r.headers.get&&r.headers.get('X-Forum-Events-Cache')==='stale')};
-    }),
-    fetch('./update-meta.json?ts='+Date.now(),{cache:'no-store'}).then(async r=>{
-      if(!r.ok)throw new Error(`update-meta.json: HTTP ${r.status}`);
-      return r.json();
-    })
-  ]);
-
+  const metadata=fetchStartupJson('./update-meta.json',v=>v&&typeof v==='object'&&!Array.isArray(v),1,5000)
+    .then(result=>result.data,()=>null);
   let eventsLoaded=false,eventsUsingCache=false;
-  if(eventsResult.status==='fulfilled'&&validAutoData(eventsResult.value.data)){
-    EVENTS=eventsResult.value.data;
+  try{
+    const result=await fetchStartupJson('./events.json',data=>{
+      if(!validAutoData(data))return false;
+      return true;
+    });
+    EVENTS=result.data;
     eventsLoaded=true;
-    eventsUsingCache=eventsResult.value.usingCache;
-  }
-
-  let metaLoaded=false;
-  if(metaResult.status==='fulfilled'&&metaResult.value&&typeof metaResult.value==='object'){
-    const meta=metaResult.value;
-    metaLoaded=true;
-    if(el){
-      const when=meta.updated_at_jst||meta.updated_at||'';
-      const count=eventsLoaded?(meta.event_count||EVENTS.length):EVENTS.length;
+    eventsUsingCache=Boolean(result.headers&&result.headers.get&&result.headers.get('X-Forum-Events-Cache')==='stale');
+  }catch(error){console.warn('自動更新データの取得失敗',error);}
+  const initialCount=EVENTS.length;
+  const initialText=eventsLoaded
+    ?(eventsUsingCache?'通信できないため保存済みイベントデータを表示 ・ '+initialCount+'件':
+      'イベントデータを表示中 ・ '+initialCount+'件')
+    :'自動更新データを取得できず、表示可能な保存データもありません';
+  if(el){el.classList.toggle('stale',!eventsLoaded||eventsUsingCache);el.textContent=initialText;}
+  const now=new Date();
+  view=new Date(now.getFullYear(),now.getMonth(),1);
+  renderList();
+  showDate(key(now.getFullYear(),now.getMonth(),now.getDate()));
+  // Preserve later overlay warnings and do not reset calendar selection.
+  void metadata.then(meta=>{
+    if(!el||!el.textContent.startsWith(initialText))return;
+    const suffix=el.textContent.slice(initialText.length);
+    let nextText=initialText,stale=!eventsLoaded||eventsUsingCache;
+    if(meta){
       if(meta.resolved_urls){
         URLS.events=safeCityHref(meta.resolved_urls.events)||URLS.events;
         URLS.schedule=safeCityHref(meta.resolved_urls.schedule)||URLS.schedule;
@@ -332,40 +356,24 @@ async function loadAutoData(){
         if(oe)oe.href=URLS.events;
         if(os)os.href=URLS.schedule;
       }
-      const note=meta.status==='ok'?'公式資料を確認':meta.status==='partial'?'一部の情報源を確認':'前回データを使用';
-      let stale=false;
+      const when=meta.updated_at_jst||meta.updated_at||'';
       const successAt=meta.last_successful_forum_at||meta.last_successful_source_at||meta.updated_at||'';
-      if(successAt){
-        const t=Date.parse(successAt);
-        stale=!Number.isNaN(t)&&(Date.now()-t)>48*60*60*1000;
+      const t=Date.parse(successAt);
+      const overdue=!Number.isNaN(t)&&(Date.now()-t)>48*60*60*1000;
+      stale=stale||overdue;
+      const note=meta.status==='ok'?'公式資料を確認':meta.status==='partial'?'一部の情報源を確認':'前回データを使用';
+      if(eventsLoaded){
+        nextText=(overdue?'⚠ 文化フォーラム公式資料を48時間以上確認できていません':note)+'：'+when+' ・ '+initialCount+'件';
+        if(eventsUsingCache)nextText+=' ・ イベントデータ：通信できないため保存済みデータを表示';
       }
-      const dataWarning=eventsUsingCache?' ・ イベントデータ：通信できないため保存済みデータを表示':eventsLoaded?'':' ・ イベントデータ取得失敗（表示可能な保存データなし）';
-      el.classList.toggle('stale',stale||!eventsLoaded||eventsUsingCache);
-      el.textContent=(stale?`⚠ 文化フォーラム公式資料を48時間以上確認できていません ・ ${when} ・ ${count}件`:`${note}：${when} ・ ${count}件`)+dataWarning;
-    }
-  }
-
-  if(el&&!metaLoaded){
-    el.classList.toggle('stale',!eventsLoaded||eventsUsingCache);
-    el.textContent=eventsLoaded
-      ?(eventsUsingCache
-        ?`通信できないため保存済みイベントデータを表示 ・ ${EVENTS.length}件`
-        :`イベントデータを表示中（更新情報を取得できません） ・ ${EVENTS.length}件`)
-      :'自動更新データを取得できず、表示可能な保存データもありません';
-  }
-
-  renderCalendar();renderList();
-  const now=new Date();
-  view=new Date(now.getFullYear(),now.getMonth(),1);
-  showDate(key(now.getFullYear(),now.getMonth(),now.getDate()));
+    }else if(eventsLoaded&&!eventsUsingCache){nextText='イベントデータを表示中（更新情報を取得できません） ・ '+initialCount+'件';}
+    el.classList.toggle('stale',stale||Boolean(suffix));
+    el.textContent=nextText+suffix;
+  }).catch(error=>console.warn('更新情報の表示失敗',error));
 }
 async function loadEventPolicy(){
-  const response=await fetch('./event-policy.json?ts='+Date.now(),{cache:'no-store'});
-  if(!response.ok)throw new Error(`event-policy.json: HTTP ${response.status}`);
-  const policy=await response.json();
-  if(!validPolicyData(policy))
-    throw new Error('イベント出典ポリシーの形式が不正です');
-  window.FORUM_EVENT_POLICY=policy;
+  const result=await fetchStartupJson('./event-policy.json',validPolicyData);
+  window.FORUM_EVENT_POLICY=result.data;
 }
 loadAutoData().then(async () => {
   try{
@@ -380,15 +388,18 @@ loadAutoData().then(async () => {
     return;
   }
   const script = document.createElement('script');
-  script.src = './manual-events.js?v=937-r10';
+  script.src = './manual-events.js?v=937-r11';
+script.integrity = 'sha256-YPRorA2b66C+lsGZKyj2ZkGGkI7n+k8MIuDpxDX8Wfc=';
   script.onload = async () => {
     await window.loadManualForumEvents();
     const verified = document.createElement('script');
-    verified.src = './verified-schedule.js?v=937-r10';
+    verified.src = './verified-schedule.js?v=937-r11';
+verified.integrity = 'sha256-xn4q30UdJ2vORTjF8v6eLVMmxF6A8TGQQtJ6ZKe38lc=';
     verified.onload = async () => {
       await window.loadVerifiedForumSchedule();
       const future = document.createElement('script');
-      future.src = './verified-future-schedule.js?v=937-r10';
+      future.src = './verified-future-schedule.js?v=937-r11';
+future.integrity = 'sha256-1YLei0tg6B6HnC3a6TmipAGmD4o+qQWz4kM3EFlZ20g=';
       future.onload = () => window.loadFutureForumSchedule();
       future.onerror = () => {
         const status = document.querySelector('#autoUpdated');
@@ -412,7 +423,7 @@ loadAutoData().then(async () => {
   document.body.appendChild(script);
 });
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js?v=937-r10',{updateViaCache:'none'});
+  navigator.serviceWorker.register('./sw.js?v=937-r11',{updateViaCache:'none'}).catch(error=>console.warn('オフライン機能の登録失敗',error));
 }
 </script>
 </body></html>
