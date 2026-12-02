@@ -181,7 +181,7 @@ async function testManualRecovery() {
   const makePage = (fetcher, cached) => {
     const status = { textContent: '自動更新済み', classList: { add() {} } };
     let refreshed = 0;
-    const page = { window: { FORUM_EVENT_POLICY: policy, caches: { match: async () => cached } }, URL, console,
+    const page = { window: { FORUM_EVENT_POLICY: policy, caches: { match: async () => cached } }, URL, console, AbortController, setTimeout, clearTimeout,
       EVENTS: publishedAuto.slice(), refresh: () => { refreshed++; },
       linkInfo: () => ({ url: '#', label: 'test' }),
       document: { querySelector: () => status }, fetch: fetcher };
@@ -232,6 +232,17 @@ async function testManualRecovery() {
   await noBodyOrCache.page.window.loadManualForumEvents();
   assert.equal(noBodyOrCache.page.EVENTS.length, publishedAuto.length);
   assert.ok(noBodyOrCache.status.textContent.includes('JSON解析失敗（Load failed）'));
+  let hungAttempts=0,aborted=0;
+  const hung=makePage(async(url,{signal})=>{
+    if(hungAttempts++===0){signal.addEventListener('abort',()=>aborted++);return new Promise(()=>{});}
+    return response;
+  },null);
+  let scheduled=0;
+  hung.page.setTimeout=(fn,ms)=>setTimeout(fn,scheduled++===0?1:ms);
+  await hung.page.window.loadManualForumEvents();
+  assert.equal(hungAttempts,2);
+  assert.equal(aborted,1);
+  assert.equal(hung.page.EVENTS.length,publishedMerged.length);
   console.log('Manual recovery integration tests passed.');
 }
 testManualRecovery().catch(e => { console.error(e); process.exitCode = 1; });
@@ -244,7 +255,7 @@ async function testManualServiceWorker() {
     const sw = vm.createContext({
       self: { location: { origin: 'https://calendar.example' },
         addEventListener: (name, fn) => { listeners[name] = fn; } },
-      URL, Response, Headers, console, fetch: fetcher,
+      URL, Response, Headers, console, fetch: fetcher, AbortController, setTimeout, clearTimeout,
       caches: { match: async key => {
           if (String(key) === './event-policy.json') return policyCached.clone();
           return cached && typeof cached.clone === 'function' ? cached.clone() : cached;
