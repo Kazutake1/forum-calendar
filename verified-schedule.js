@@ -94,7 +94,7 @@
       const original = {...e};
       const scheduleProof = {...e,source_verified:true,
         verified_fields:['date','title','hall','time']};
-      const stronger = field => sourceRank(previous,field)>sourceRank(scheduleProof,field);
+      const stronger = field => Boolean(String(previous[field]||'').trim()) && sourceRank(previous,field)>sourceRank(scheduleProof,field);
       if ((previous.hall !== e.hall && e.id !== 'schedule-11-14' && !stronger('hall')) ||
           (e.id === 'schedule-10-07' && !String(previous.time||'').includes('16:30'))) {
         markConflict(e, previous, '催事予定表と既存登録の会場・時間に食い違いがあります。');
