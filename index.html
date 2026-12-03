@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Keep the inline script hash in sync; CI verifies the exact script bytes. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-oUWzP0Z4tNoOaouiDNCNdj/2QywdqmP0grNXpeuTLtQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-OCcT72bXcE4GTWtYiPQjVFzomx/8FSnHIuboANQJG/Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -642,7 +642,19 @@ const validPolicyData=value=>{
           if(a===b)throw new Error('開場時間が食い違います。確認してください');
           door=b>a?t2.doors[0]:t1.doors[0];
         }
-        combined.time=`開場${door}／開演${t1.starts[0]}`;
+        // Preserve the end of the selected time, matching the Python merger.
+        const selected=String(combined.time||'').normalize('NFKC');
+        const endMatch=selected.match(/(?:終演|終了)\s*(\d{1,2}):(\d{2})/)||
+          selected.match(/^(?:開演\s*)?\d{1,2}:\d{2}\s*[〜~\-]\s*(\d{1,2}):(\d{2})$/);
+        let endSuffix='';
+        if(endMatch){
+          const h=Number(endMatch[1]),m=Number(endMatch[2]);
+          if(h<24&&m<60){
+            const endTime=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+            if(endTime>=t1.starts[0])endSuffix='（終演'+endTime+'）';
+          }
+        }
+        combined.time=`開場${door}／開演${t1.starts[0]}${endSuffix}`;
         combined.opening_time_sources=[current,incoming].filter(e=>timeParts(e.time).doors.length).map(e=>fieldEvidence(e,'time'));
       }
       result[matches[0]]=combined;
@@ -1233,7 +1245,7 @@ const withForumDeadline=async(task,timeoutMs=6000)=>{
 }
 // END GENERATED FORUM OVERLAYS
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js?v=937-r13',{updateViaCache:'none'}).catch(error=>console.warn('オフライン機能の登録失敗',error));
+  navigator.serviceWorker.register('./sw.js?v=937-r14',{updateViaCache:'none'}).catch(error=>console.warn('オフライン機能の登録失敗',error));
 }
 </script>
 </body></html>

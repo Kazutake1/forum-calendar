@@ -304,5 +304,200 @@
       ],
       "time_source": "event_official"
     }
+  },
+  {
+    "name": "keep-verified-end-when-manual-start-only",
+    "base": [
+      {
+        "date": "2026-10-31",
+        "title": "演奏会",
+        "hall": "中ホール",
+        "time": "開場09:40／開演10:00（終演10:30）",
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "source_verified": true,
+        "verified_fields": [
+          "time"
+        ]
+      }
+    ],
+    "manual": [
+      {
+        "id": "contract-keep-verified-end-when-manual-start-only",
+        "date": "2026-10-31",
+        "title": "演奏会",
+        "hall": "中ホール",
+        "time": "10:00〜",
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "source_verified": true,
+        "verified_fields": [
+          "time"
+        ]
+      }
+    ],
+    "expected": {
+      "count": 1,
+      "times": [
+        "開場09:40／開演10:00（終演10:30）"
+      ],
+      "time_source": "city_event_guide"
+    }
+  },
+  {
+    "name": "keep-verified-end-from-stronger-range",
+    "base": [
+      {
+        "date": "2026-10-31",
+        "title": "演奏会",
+        "hall": "中ホール",
+        "time": "開場09:40／開演10:00",
+        "source_type": "city_schedule",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "source_verified": true,
+        "verified_fields": [
+          "time"
+        ]
+      }
+    ],
+    "manual": [
+      {
+        "id": "contract-keep-verified-end-from-stronger-range",
+        "date": "2026-10-31",
+        "title": "演奏会",
+        "hall": "中ホール",
+        "time": "10:00〜10:30",
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "source_verified": true,
+        "verified_fields": [
+          "time"
+        ]
+      }
+    ],
+    "expected": {
+      "count": 1,
+      "times": [
+        "開場09:40／開演10:00（終演10:30）"
+      ],
+      "time_source": "city_event_guide"
+    }
+  },
+  {
+    "name": "keep-verified-end-from-stronger-range-reverse",
+    "base": [
+      {
+        "date": "2026-10-31",
+        "title": "演奏会",
+        "hall": "中ホール",
+        "time": "10:00〜10:30",
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "source_verified": true,
+        "verified_fields": [
+          "time"
+        ]
+      }
+    ],
+    "manual": [
+      {
+        "id": "contract-keep-verified-end-from-stronger-range-reverse",
+        "date": "2026-10-31",
+        "title": "演奏会",
+        "hall": "中ホール",
+        "time": "開場09:40／開演10:00",
+        "source_type": "city_schedule",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "source_verified": true,
+        "verified_fields": [
+          "time"
+        ]
+      }
+    ],
+    "expected": {
+      "count": 1,
+      "times": [
+        "開場09:40／開演10:00（終演10:30）"
+      ],
+      "time_source": "city_event_guide"
+    }
+  },
+  {
+    "name": "normalize-labeled-end",
+    "base": [
+      {
+        "date": "2026-10-31",
+        "title": "演奏会",
+        "hall": "中ホール",
+        "time": "開場09:40／開演10:00／終演10:30",
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "source_verified": true,
+        "verified_fields": [
+          "time"
+        ]
+      }
+    ],
+    "manual": [
+      {
+        "id": "contract-normalize-labeled-end",
+        "date": "2026-10-31",
+        "title": "演奏会",
+        "hall": "中ホール",
+        "time": "10:00〜",
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "source_verified": true,
+        "verified_fields": [
+          "time"
+        ]
+      }
+    ],
+    "expected": {
+      "count": 1,
+      "times": [
+        "開場09:40／開演10:00（終演10:30）"
+      ],
+      "time_source": "city_event_guide"
+    }
+  },
+  {
+    "name": "reject-invalid-end-in-merged-time",
+    "base": [
+      {
+        "date": "2026-10-31",
+        "title": "演奏会",
+        "hall": "中ホール",
+        "time": "開場09:40／開演10:00（終演09:30）",
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "source_verified": true,
+        "verified_fields": [
+          "time"
+        ]
+      }
+    ],
+    "manual": [
+      {
+        "id": "contract-reject-invalid-end-in-merged-time",
+        "date": "2026-10-31",
+        "title": "演奏会",
+        "hall": "中ホール",
+        "time": "10:00〜",
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "source_verified": true,
+        "verified_fields": [
+          "time"
+        ]
+      }
+    ],
+    "expected": {
+      "count": 1,
+      "times": [
+        "開場09:40／開演10:00"
+      ],
+      "time_source": "city_event_guide"
+    }
   }
 ]

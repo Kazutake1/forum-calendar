@@ -238,7 +238,19 @@ const validPolicyData=value=>{
           if(a===b)throw new Error('開場時間が食い違います。確認してください');
           door=b>a?t2.doors[0]:t1.doors[0];
         }
-        combined.time=`開場${door}／開演${t1.starts[0]}`;
+        // Preserve the end of the selected time, matching the Python merger.
+        const selected=String(combined.time||'').normalize('NFKC');
+        const endMatch=selected.match(/(?:終演|終了)\s*(\d{1,2}):(\d{2})/)||
+          selected.match(/^(?:開演\s*)?\d{1,2}:\d{2}\s*[〜~\-]\s*(\d{1,2}):(\d{2})$/);
+        let endSuffix='';
+        if(endMatch){
+          const h=Number(endMatch[1]),m=Number(endMatch[2]);
+          if(h<24&&m<60){
+            const endTime=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+            if(endTime>=t1.starts[0])endSuffix='（終演'+endTime+'）';
+          }
+        }
+        combined.time=`開場${door}／開演${t1.starts[0]}${endSuffix}`;
         combined.opening_time_sources=[current,incoming].filter(e=>timeParts(e.time).doors.length).map(e=>fieldEvidence(e,'time'));
       }
       result[matches[0]]=combined;

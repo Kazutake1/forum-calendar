@@ -156,7 +156,7 @@ async function main() {
   assert.ok(html.includes('let EVENTS=[];'), 'automatic events should start empty and come from events.json');
   assert.ok(html.includes('X-Forum-Events-Cache'), 'UI must detect saved automatic event data');
   assert.ok(swSource.includes("POLICY_DATA='./event-policy.json'"), 'shared event policy must be cached for offline use');
-  assert.ok(swSource.includes("const CACHE='forum-calendar-v9-3-7-r13'"), 'semantic validation changes must use a fresh cache generation');
+  assert.ok(swSource.includes("const CACHE='forum-calendar-v9-3-7-r14'"), 'shell changes must use a fresh cache generation');
   const staticLine = swSource.split('\n').find(line => line.startsWith('const STATIC='));
   assert.ok(staticLine && !/AUTO_DATA|POLICY_DATA|MANUAL_DATA|VERIFIED_DATA|FUTURE_DATA/.test(staticLine),
     'semantic JSON data must not be blindly precached by cache.addAll');
@@ -304,7 +304,7 @@ async function main() {
   assert.equal(stalledWorker.headers.get('X-Forum-Events-Cache'),'stale');
   assert.deepEqual(await stalledWorker.json(),sourceEvents);
   assert.equal(abortedWorker,1);
-  assert.equal(cacheScope,'forum-calendar-v9-3-7-r13');
+  assert.equal(cacheScope,'forum-calendar-v9-3-7-r14');
   context.fetch=realFetch;context.setTimeout=realTimer;context.caches.match=realMatch;
   // A new worker must wait for old clients and retain old caches if installation fails.
   const opened=[],deleted=[];
@@ -314,14 +314,14 @@ async function main() {
     self:{location:{origin:'https://calendar.example'},addEventListener:(name,fn)=>installHandlers[name]=fn,
       skipWaiting:()=>skipped++,clients:{claim:()=>{claimed++;}}},
     caches:{open:async name=>{opened.push(name);return {addAll:async()=>{},put:async()=>{}};},
-      delete:async name=>deleted.push(name),keys:async()=>['forum-calendar-v9-3-7-r11','forum-calendar-v9-3-7-r13']},
+      delete:async name=>deleted.push(name),keys:async()=>['forum-calendar-v9-3-7-r11','forum-calendar-v9-3-7-r14']},
     fetch:async()=>{throw new Error('synthetic install failure');}};
   vm.createContext(installCtx);vm.runInContext(swSource,installCtx);
   installHandlers.install({waitUntil:p=>installPromise=p});
   await assert.rejects(installPromise,/synthetic install failure/);
   assert.equal(skipped,0);
   assert.equal(claimed,0);
-  assert.deepEqual(deleted,['forum-calendar-v9-3-7-r13']);
+  assert.deepEqual(deleted,['forum-calendar-v9-3-7-r14']);
 
   console.log('PASS: events.json is the single source and shared event policy is available before offline overlays');
 }
