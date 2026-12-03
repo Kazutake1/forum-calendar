@@ -17,7 +17,8 @@ jobs:
   update-events:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    # 25 min PR CI + 9 min Pages, with collection/verification headroom.
+    timeout-minutes: 50
 
     steps:
       - name: Checkout

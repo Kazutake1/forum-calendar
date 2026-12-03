@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-import hashlib, json, re
+import hashlib, json, re, unicodedata
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 import requests
-from event_integrity import same_performance, combine_performance, normalize_title, source_rank
+from event_integrity import same_performance, combine_performance, normalize_title, source_rank, field_provenance, time_parts
 from jr_walking_web import parse_jr_inazawa_walks, NoJrCourse, JrSearchUnavailable, discover_brochure_review
 from bs4 import BeautifulSoup, NavigableString
 
@@ -61,6 +61,9 @@ REVIEWED_GUIDE_IDENTITIES = (
     ("2027-02-27", "中ホール",
      "音楽家の集い Vol.115 パクスコーラス モーツァルト／レクイエム",
      "音楽家の集い2026「モーツァルト レクイエムニ短調K.626」"),
+    # Reviewed against the city and orchestra listings on 2026-12-02.
+    ("2027-03-18", "小ホール", "Morning Classic Vol.4",
+     "モーニングクラシックVol.4「コントラバスアンサンブル」"),
     ("2027-03-22", "大ホール",
      "ワンコインコンサートスペシャル 音楽三昧「ドイツ編」",
      "ワンコインコンサートスペシャル「音楽三昧」～ドイツ編～"),
@@ -299,33 +302,64 @@ def _guide_dates(text):
 
 
 def _guide_time(text):
-    """Return (time, unambiguous); never mistake door time for a second show."""
-    text = re.sub(r"[（(]\s*開場[^）)]*[）)]", "", text)
-    found = list(re.finditer(
-        r"(午前|午後)?\s*(\d{1,2})時\s*(?:(\d{1,2})分)?",
-        text,
-    ))
-    if not found:
-        return "", True
-    if len(found) > 2:
-        return "", False
-    times = []
-    for match in found:
+    """Return (time, unambiguous), keeping explicitly labeled door times."""
+    text = unicodedata.normalize("NFKC", text)
+    clock = r"(午前|午後)?\s*(\d{1,2})時\s*(?:(\d{1,2})分)?"
+
+    def format_clock(match):
         period, hour, minute = match.groups()
         h, m = int(hour), int(minute or 0)
         if (h > 12 if period else h > 23) or m > 59:
-            return "", False
+            return None
         if period == "午後" and h < 12:
             h += 12
         if period == "午前" and h == 12:
             h = 0
-        times.append(f"{h:02d}:{m:02d}")
+        return f"{h:02d}:{m:02d}"
+
+    doors = []
+    for note in re.finditer(r"\(\s*開場[^)]*\)", text):
+        match = re.fullmatch(r"\(\s*開場\s*:?\s*" + clock + r"\s*\)", note.group())
+        if not match or not (door := format_clock(match)):
+            return "", False
+        doors.append(door)
+    if len(doors) > 1:
+        return "", False
+    text = re.sub(r"\(\s*開場[^)]*\)", "", text)
+    if re.search(r"開場\s*:?\s*" + clock, text):
+        return "", False
+    found = list(re.finditer(clock, text))
+    if not found:
+        return "", not doors
+    if len(found) > 2:
+        return "", False
+    times = [format_clock(match) for match in found]
+    if any(value is None for value in times):
+        return "", False
+    if doors and doors[0] > times[0]:
+        return "", False
     if len(times) == 1:
-        return times[0] + "〜", True
+        return (f"開場{doors[0]}／開演{times[0]}" if doors else times[0] + "〜"), True
     between = text[found[0].end():found[1].start()]
-    if re.fullmatch(r"\s*[〜～~－-]\s*", between):
-        return times[0] + "〜" + times[1], True
+    if re.fullmatch(r"\s*[〜～~－-]\s*", between) and times[0] <= times[1]:
+        return (f"開場{doors[0]}／開演{times[0]}／終演{times[1]}" if doors
+                else times[0] + "〜" + times[1]), True
     return "", False
+
+
+def _retain_verified_door_time(current, candidate):
+    """Preserve a verified door/start pair only for the same single start."""
+    old = unicodedata.normalize("NFKC", str(current.get("time") or ""))
+    new = unicodedata.normalize("NFKC", str(candidate.get("time") or ""))
+    old_pair = re.fullmatch(r"開場\s*(\d{1,2}:\d{2})\s*/\s*開演\s*(\d{1,2}:\d{2})", old)
+    new_start = re.fullmatch(r"(?:開演\s*)?(\d{1,2}:\d{2})\s*[〜~]?", new)
+    if not old_pair or not new_start or source_rank(current, "time") < 2:
+        return False
+    old_starts, old_doors = time_parts(old)
+    new_starts, new_doors = time_parts(new)
+    return (len(old_starts) == len(old_doors) == len(new_starts) == 1
+            and not new_doors and old_starts == new_starts
+            and old_doors[0] <= old_starts[0])
 
 
 def parse_event_guide(event_guide):
@@ -338,7 +372,10 @@ def parse_event_guide(event_guide):
         title = clean(heading.get_text(" ", strip=True))
         title = re.sub(r"^[〖【][^〗】]{1,60}[〗】]\s*", "", title)
         title = re.sub(r"[（(](?:チケット発売中|発売中|販売中|完売御礼|完売)[）)]\s*$", "", title).strip()
-        title = re.sub(r"[（(]\s*\d{1,2}/\d{1,2}\s*発売開始[）)]\s*$", "", title).strip()
+        # Strip only trailing ticket-sale notices, not dates in titles.
+        title = re.sub(r"[（(]\s*(?:[0-9０-９]{1,2}\s*[/／]\s*[0-9０-９]{1,2}|"
+                       r"[0-9０-９]{1,2}\s*月\s*[0-9０-９]{1,2}\s*日)"
+                       r"\s*発売開始\s*[）)]\s*$", "", title).strip()
         if not title or is_non_event_guide_notice(title):
             continue
         sections = _guide_section_text(heading)
@@ -511,6 +548,9 @@ def reconcile_official_guide(saved, candidates, manual=(), verified=(), checked_
                 if not newer:
                     continue
                 previous = next_record.get(field)
+                if field == "time" and _retain_verified_door_time(current, candidate):
+                    evidence[field] = field_provenance(current, field)
+                    continue
                 if previous != newer:
                     changes.append({"field": field, "previous": previous or "",
                                     "official": newer, "source_url": url,

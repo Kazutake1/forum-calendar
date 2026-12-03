@@ -23,7 +23,8 @@ REPO = "Kazutake1/forum-calendar"
 BOT = "forum-calendar-event-writer[bot]"
 WORKFLOW = ".github/workflows/test-integrity.yml"
 ALLOWED = frozenset(("events.json", "update-meta.json"))
-WAIT_SECONDS = 11 * 60
+WAIT_SECONDS = 11 * 60  # Monthly writer budget remains unchanged.
+DAILY_CI_WAIT_SECONDS = 25 * 60
 POLL_SECONDS = 12
 PAGES_WORKFLOW = "dynamic/pages/pages-build-deployment"
 PAGES_WAIT_SECONDS = 9 * 60
@@ -147,7 +148,7 @@ def ci_status(branch, head_sha, number):
 def cleanup_stale_daily_prs():
     """Close only an old, verifiably App-owned daily PR; never merge stale data.
 
-    The scheduled job times out after 35 minutes. A two-hour age limit avoids
+    The scheduled job times out after 50 minutes. A two-hour age limit avoids
     touching a PR from a still-active or recently interrupted update. Any
     unknown daily-looking PR halts the new run rather than being modified.
     """
@@ -306,13 +307,14 @@ def publish():
     if current_main() != base_sha:
         raise UnsafeToPublish("main changed before validation")
     head_sha = inspect_pr(base_sha, branch, number)
-    deadline = time.monotonic() + WAIT_SECONDS
+    # Allow delayed pull_request CI, never approve an absent check.
+    deadline = time.monotonic() + DAILY_CI_WAIT_SECONDS
     while True:
         decision = ci_status(branch, head_sha, number)
         if decision == "success":
             break
         if time.monotonic() >= deadline:
-            raise UnsafeToPublish("Required PR CI did not finish in time")
+            raise UnsafeToPublish("Required PR CI did not finish in time (25-minute daily limit; absent or pending exact-head CI)")
         time.sleep(POLL_SECONDS)
 
     # Recheck actual PR bytes and CI before the final main check; keep the
