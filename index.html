@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Keep the inline script hash in sync; CI verifies the exact script bytes. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-oUWzP0Z4tNoOaouiDNCNdj/2QywdqmP0grNXpeuTLtQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-P4yPGO9B3wmITQbuCuTBKbcoV5nzRXwrZBdm4UsNdXg='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -502,6 +502,65 @@ const validPolicyData=value=>{
         if(text.includes('/'))starts=collect(/(\d{1,2}):(\d{2})/g);}}
     return {starts:[...new Set(starts)],doors:[...new Set(doors)]};
   };
+  const singleTimeComponents=value=>{
+    const text=String(value||'').normalize('NFKC').trim();
+    const match=text.match(/^(?:開場\s*(?<door>\d{1,2}:\d{2})\s*\/\s*)?(?:開演|開始)?\s*(?<start>\d{1,2}:\d{2})(?:\s*[〜~\-]\s*(?<range_end>\d{1,2}:\d{2})?)?(?:\s*(?:\/\s*(?:終演|終了)\s*(?<slash_end>\d{1,2}:\d{2})|\(\s*(?:終演|終了)\s*(?<paren_end>\d{1,2}:\d{2})\s*\)))?(?:\s*\(\s*開場\s*(?<post_door>\d{1,2}:\d{2})\s*\))?$/);
+    if(!match)return null;
+    const normalize=v=>{
+      if(!v)return '';
+      const [h,m]=v.split(':').map(Number);
+      return h<24&&m<60?String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'):'';
+    };
+    const g=match.groups,start=normalize(g.start);
+    const doors=[g.door,g.post_door].filter(Boolean).map(normalize);
+    const ends=[g.range_end,g.slash_end,g.paren_end].filter(Boolean).map(normalize);
+    if(!start||doors.length>1||ends.length>1)return null;
+    const door=doors[0]||'',end=ends[0]||'';
+    if(door&&door>start)return null;
+    return {start,door,end:end>=start?end:''};
+  };
+  const componentEvidence=(record,key,value)=>{
+    const item=record.time_component_sources?.[key];
+    if(item&&item.value===value&&item.proof&&typeof item.proof==='object')return {...item.proof};
+    const old=record.opening_time_sources;
+    if(key==='door'&&Array.isArray(old)&&old.length===1&&old[0]&&typeof old[0]==='object')return {...old[0]};
+    return {...fieldEvidence(record,'time')};
+  };
+  const sameProof=(a,b)=>['source_type','source_url','verified','event_specific'].every(k=>a[k]===b[k]);
+  const mergeSingleTimes=(current,incoming,selected,preferIncoming=false)=>{
+    const a=singleTimeComponents(current.time),b=singleTimeComponents(incoming.time),chosen=singleTimeComponents(selected);
+    if(!a||!b||!chosen||a.start!==b.start||chosen.start!==a.start)return null;
+    if(!a.door&&!b.door&&!a.end&&!b.end)return null;
+    const values={},proofs={},conflicts=[];
+    for(const key of ['start','door','end']){
+      let x=a[key],y=b[key];
+      const xp=componentEvidence(current,key,x),yp=componentEvidence(incoming,key,y);
+      const xr=sourceRank({field_sources:{time:xp}},'time'),yr=sourceRank({field_sources:{time:yp}},'time');
+      if(key==='end'&&x!==y&&!(x&&y)){
+        if(x&&xr<2&&chosen[key]!==x)x='';
+        if(y&&yr<2&&chosen[key]!==y)y='';
+      }
+      const useNew=!x||Boolean(y&&(yr>xr||(preferIncoming&&yr===xr)));
+      if(x&&y&&x!==y&&xr===yr&&xr>0&&!preferIncoming){
+        conflicts.push({field:key==='door'?'opening_time':'end_time',existing:x,incoming:y,source_url:yp.source_url||''});
+      }
+      const value=useNew?y:x,proof=useNew?yp:xp;
+      if(value){values[key]=value;proofs[key]={value,proof};}
+    }
+    const start=values.start,door=values.door||'',end=values.end||'';
+    const time=door?'開場'+door+'／開演'+start+(end?'（終演'+end+'）':''):
+      end?(chosen.end===end?selected:start+'〜'+end):
+      (!chosen.end&&!chosen.door?selected:start+'〜');
+    return {time,proofs,conflicts};
+  };
+  const applyTimeComponentEvidence=(record,proofs)=>{
+    const start=proofs.start.proof;
+    record.field_sources={...(record.field_sources||{}),time:start};
+    if(Object.values(proofs).some(item=>!sameProof(item.proof,start)))record.time_component_sources=proofs;
+    else delete record.time_component_sources;
+    if(proofs.door)record.opening_time_sources=[proofs.door.proof];
+    else delete record.opening_time_sources;
+  };
   // A reviewed identity is required by the caller before supplementing time.
   const reconcileScheduleTime = (officialValue, scheduleValue, evidence, keepScheduleFormat=false) => {
     const officialText=String(officialValue||'').trim();
@@ -632,19 +691,26 @@ const validPolicyData=value=>{
              timeParts(current[field]).starts[0]===timeParts(value).starts[0]))
           throw new Error(`同順位の出典が食い違います。確認してください: ${field}`);
       }
-      recordOfficialChanges(combined,current,MERGE_FIELDS,incoming.checked_at||'');
-      const t1=timeParts(current.time),t2=timeParts(incoming.time);
-      if(t1.starts.length===1&&t2.starts.length===1&&t1.starts[0]===t2.starts[0]&&
-         (t1.doors.length||t2.doors.length)){
-        let door=t1.doors[0]||t2.doors[0];
-        if(t1.doors.length&&t2.doors.length&&t1.doors[0]!==t2.doors[0]){
-          const a=sourceRank(current,'time'),b=sourceRank(incoming,'time');
-          if(a===b)throw new Error('開場時間が食い違います。確認してください');
-          door=b>a?t2.doors[0]:t1.doors[0];
+      const resolved=mergeSingleTimes(current,incoming,combined.time,Boolean(incoming.match&&corrected.includes('time')));
+      if(resolved){
+        combined.time=resolved.time;
+        applyTimeComponentEvidence(combined,resolved.proofs);
+        if(resolved.conflicts.length){
+          const conflicts=[...(current.review_conflicts||[])];
+          for(const conflict of resolved.conflicts){
+            if(!conflicts.some(old=>JSON.stringify(old)===JSON.stringify(conflict)))conflicts.push(conflict);
+          }
+          combined.review_conflicts=conflicts;
+          combined.detail_review={status:'要確認',note:'同順位の公式時刻情報に食い違いがあります。既存の時刻を保持しました。',
+            conflicting_source_url:resolved.conflicts[0].source_url};
         }
-        combined.time=`開場${door}／開演${t1.starts[0]}`;
-        combined.opening_time_sources=[current,incoming].filter(e=>timeParts(e.time).doors.length).map(e=>fieldEvidence(e,'time'));
+      }else if(combined.time!==current.time){
+        for(const name of ['time_component_sources','opening_time_sources']){
+          delete combined[name];
+          if(incoming[name]!==undefined)combined[name]=incoming[name];
+        }
       }
+      recordOfficialChanges(combined,current,MERGE_FIELDS,incoming.checked_at||'');
       result[matches[0]]=combined;
     }
     return result;
@@ -1233,7 +1299,7 @@ const withForumDeadline=async(task,timeoutMs=6000)=>{
 }
 // END GENERATED FORUM OVERLAYS
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js?v=937-r13',{updateViaCache:'none'}).catch(error=>console.warn('オフライン機能の登録失敗',error));
+  navigator.serviceWorker.register('./sw.js?v=937-r15',{updateViaCache:'none'}).catch(error=>console.warn('オフライン機能の登録失敗',error));
 }
 </script>
 </body></html>

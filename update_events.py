@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-import hashlib, json, re
+import hashlib, json, re, unicodedata
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 import requests
-from event_integrity import same_performance, combine_performance, normalize_title, source_rank
+from event_integrity import same_performance, combine_performance, normalize_title, source_rank, field_provenance, time_parts, merge_single_times, apply_time_component_evidence
 from jr_walking_web import parse_jr_inazawa_walks, NoJrCourse, JrSearchUnavailable, discover_brochure_review
 from bs4 import BeautifulSoup, NavigableString
 
@@ -61,6 +61,9 @@ REVIEWED_GUIDE_IDENTITIES = (
     ("2027-02-27", "中ホール",
      "音楽家の集い Vol.115 パクスコーラス モーツァルト／レクイエム",
      "音楽家の集い2026「モーツァルト レクイエムニ短調K.626」"),
+    # Reviewed against the city and orchestra listings on 2026-12-02.
+    ("2027-03-18", "小ホール", "Morning Classic Vol.4",
+     "モーニングクラシックVol.4「コントラバスアンサンブル」"),
     ("2027-03-22", "大ホール",
      "ワンコインコンサートスペシャル 音楽三昧「ドイツ編」",
      "ワンコインコンサートスペシャル「音楽三昧」～ドイツ編～"),
@@ -171,7 +174,7 @@ def sanitize_event(e):
     if e.get("official_url"):
         u=clean(e.get("official_url"),500); pu=urlparse(u)
         if pu.scheme=="https" and pu.hostname and not any(ch in u for ch in ['"',"'","<",">"]): out["official_url"]=u
-    for name in ("event_id","performance_id","source_type","source_url","source_verified","verified_fields","event_specific","field_sources","review_conflicts","opening_time_sources","previous_titles","official_change_history"):
+    for name in ("event_id","performance_id","source_type","source_url","source_verified","verified_fields","event_specific","field_sources","review_conflicts","opening_time_sources","time_component_sources","previous_titles","official_change_history"):
         if name in e: out[name]=e[name]
     for name in ("date","title","hall","time","price","official_url"):
         for suffix in ("_source_type","_source_url","_source_verified","_event_specific"):
@@ -299,33 +302,54 @@ def _guide_dates(text):
 
 
 def _guide_time(text):
-    """Return (time, unambiguous); never mistake door time for a second show."""
-    text = re.sub(r"[（(]\s*開場[^）)]*[）)]", "", text)
-    found = list(re.finditer(
-        r"(午前|午後)?\s*(\d{1,2})時\s*(?:(\d{1,2})分)?",
-        text,
-    ))
-    if not found:
-        return "", True
-    if len(found) > 2:
-        return "", False
-    times = []
-    for match in found:
+    """Return (time, unambiguous), keeping explicitly labeled door times."""
+    text = unicodedata.normalize("NFKC", text)
+    clock = r"(午前|午後)?\s*(\d{1,2})時\s*(?:(\d{1,2})分)?"
+
+    def format_clock(match):
         period, hour, minute = match.groups()
         h, m = int(hour), int(minute or 0)
         if (h > 12 if period else h > 23) or m > 59:
-            return "", False
+            return None
         if period == "午後" and h < 12:
             h += 12
         if period == "午前" and h == 12:
             h = 0
-        times.append(f"{h:02d}:{m:02d}")
+        return f"{h:02d}:{m:02d}"
+
+    doors = []
+    door_notes = list(re.finditer(r"\(\s*開場[^)]*\)", text))
+    if len(door_notes) > 1:
+        return "", False
+    for note in door_notes:
+        # An explicitly undecided door time does not invalidate a known start.
+        if re.fullmatch(r"\(\s*開場\s*:?\s*未定\s*\)", note.group()):
+            continue
+        match = re.fullmatch(r"\(\s*開場\s*:?\s*" + clock + r"\s*\)", note.group())
+        if not match or not (door := format_clock(match)):
+            return "", False
+        doors.append(door)
+    text = re.sub(r"\(\s*開場[^)]*\)", "", text)
+    if re.search(r"開場\s*:?\s*" + clock, text):
+        return "", False
+    found = list(re.finditer(clock, text))
+    if not found:
+        return "", not doors
+    if len(found) > 2:
+        return "", False
+    times = [format_clock(match) for match in found]
+    if any(value is None for value in times):
+        return "", False
+    if doors and doors[0] > times[0]:
+        return "", False
     if len(times) == 1:
-        return times[0] + "〜", True
+        return (f"開場{doors[0]}／開演{times[0]}" if doors else times[0] + "〜"), True
     between = text[found[0].end():found[1].start()]
-    if re.fullmatch(r"\s*[〜～~－-]\s*", between):
-        return times[0] + "〜" + times[1], True
+    if re.fullmatch(r"\s*[〜～~－-]\s*", between) and times[0] <= times[1]:
+        return (f"開場{doors[0]}／開演{times[0]}／終演{times[1]}" if doors
+                else times[0] + "〜" + times[1]), True
     return "", False
+
 
 
 def parse_event_guide(event_guide):
@@ -338,7 +362,10 @@ def parse_event_guide(event_guide):
         title = clean(heading.get_text(" ", strip=True))
         title = re.sub(r"^[〖【][^〗】]{1,60}[〗】]\s*", "", title)
         title = re.sub(r"[（(](?:チケット発売中|発売中|販売中|完売御礼|完売)[）)]\s*$", "", title).strip()
-        title = re.sub(r"[（(]\s*\d{1,2}/\d{1,2}\s*発売開始[）)]\s*$", "", title).strip()
+        # Strip only trailing ticket-sale notices, not dates in titles.
+        title = re.sub(r"[（(]\s*(?:[0-9０-９]{1,2}\s*[/／]\s*[0-9０-９]{1,2}|"
+                       r"[0-9０-９]{1,2}\s*月\s*[0-9０-９]{1,2}\s*日)"
+                       r"\s*発売開始\s*[）)]\s*$", "", title).strip()
         if not title or is_non_event_guide_notice(title):
             continue
         sections = _guide_section_text(heading)
@@ -511,6 +538,18 @@ def reconcile_official_guide(saved, candidates, manual=(), verified=(), checked_
                 if not newer:
                     continue
                 previous = next_record.get(field)
+                time_proofs = None
+                if field == "time":
+                    resolved = merge_single_times(current, candidate, newer, prefer_incoming=True)
+                    if resolved and source_rank(current, "time") >= 2:
+                        newer, time_proofs, _ = resolved
+                        # A repeated incomplete listing must be idempotent.
+                        if newer == previous and not current.get("time_component_sources"):
+                            evidence[field] = field_provenance(current, field)
+                            continue
+                    elif previous != newer:
+                        next_record.pop("opening_time_sources", None)
+                        next_record.pop("time_component_sources", None)
                 if previous != newer:
                     changes.append({"field": field, "previous": previous or "",
                                     "official": newer, "source_url": url,
@@ -525,6 +564,10 @@ def reconcile_official_guide(saved, candidates, manual=(), verified=(), checked_
                     "source_type": "city_event_guide", "source_url": url,
                     "verified": True, "event_specific": False,
                 }
+                if time_proofs:
+                    next_record["field_sources"] = evidence
+                    apply_time_component_evidence(next_record, time_proofs)
+                    evidence = next_record["field_sources"]
             if changes:
                 next_record["official_change_history"] = (
                     list(next_record.get("official_change_history") or []) + changes

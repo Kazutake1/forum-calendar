@@ -435,6 +435,24 @@ class DailyAutoMergePolicyTests(unittest.TestCase):
             with self.assertRaises(mod.UnsafeToPublish):
                 mod.expected_environment()
 
+    def test_delayed_daily_ci_past_old_limit_still_requires_exact_success(self):
+        pending = dict(self.run, status="queued", conclusion=None)
+        attempts = [0]
+        def delayed(endpoint, **kwargs):
+            if "/actions/workflows/" in endpoint:
+                attempts[0] += 1
+                if attempts[0] == 1:
+                    return {"workflow_runs": [pending]}
+            return self.fake_api(endpoint, **kwargs)
+        with patch.object(mod, "api", side_effect=delayed), patch.object(
+                mod, "current_main", side_effect=[self.base, self.base, self.after]), \
+             patch.object(mod.time, "sleep", return_value=None), \
+             patch.object(mod.time, "monotonic", side_effect=[0, 12 * 60, 12 * 60]):
+            mod.publish()
+        self.assertGreaterEqual(attempts[0], 3)
+        self.assertIn("GitHub Pages deployment succeeded", Path("summary").read_text())
+        self.assertEqual(mod.WAIT_SECONDS, 11 * 60)
+
     def test_missing_ci_never_merges_even_when_pr_is_correct(self):
         def no_run(endpoint, **kwargs):
             if "/actions/workflows/" in endpoint:
@@ -443,7 +461,7 @@ class DailyAutoMergePolicyTests(unittest.TestCase):
         with patch.object(mod, "api", side_effect=no_run), \
              patch.object(mod, "current_main", return_value=self.base), \
              patch.object(mod.time, "sleep", return_value=None), \
-             patch.object(mod.time, "monotonic", side_effect=[0, 999]):
+             patch.object(mod.time, "monotonic", side_effect=[0, mod.DAILY_CI_WAIT_SECONDS + 1]):
             with self.assertRaises(mod.UnsafeToPublish):
                 mod.publish()
 
