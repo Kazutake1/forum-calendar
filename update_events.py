@@ -318,13 +318,17 @@ def _guide_time(text):
         return f"{h:02d}:{m:02d}"
 
     doors = []
-    for note in re.finditer(r"\(\s*開場[^)]*\)", text):
+    door_notes = list(re.finditer(r"\(\s*開場[^)]*\)", text))
+    if len(door_notes) > 1:
+        return "", False
+    for note in door_notes:
+        # An explicitly undecided door time does not invalidate a known start.
+        if re.fullmatch(r"\(\s*開場\s*:?\s*未定\s*\)", note.group()):
+            continue
         match = re.fullmatch(r"\(\s*開場\s*:?\s*" + clock + r"\s*\)", note.group())
         if not match or not (door := format_clock(match)):
             return "", False
         doors.append(door)
-    if len(doors) > 1:
-        return "", False
     text = re.sub(r"\(\s*開場[^)]*\)", "", text)
     if re.search(r"開場\s*:?\s*" + clock, text):
         return "", False
@@ -347,19 +351,38 @@ def _guide_time(text):
     return "", False
 
 
-def _retain_verified_door_time(current, candidate):
-    """Preserve a verified door/start pair only for the same single start."""
+def _supplement_verified_guide_time(current, candidate):
+    """Keep verified doors/end for a repeated single start with no new doors.
+
+    Return None for an ambiguous or different performance. Explicit new doors
+    remain authoritative; an old door is never carried over to a changed start.
+    """
     old = unicodedata.normalize("NFKC", str(current.get("time") or ""))
     new = unicodedata.normalize("NFKC", str(candidate.get("time") or ""))
-    old_pair = re.fullmatch(r"開場\s*(\d{1,2}:\d{2})\s*/\s*開演\s*(\d{1,2}:\d{2})", old)
-    new_start = re.fullmatch(r"(?:開演\s*)?(\d{1,2}:\d{2})\s*[〜~]?", new)
-    if not old_pair or not new_start or source_rank(current, "time") < 2:
-        return False
+    old_pair = re.fullmatch(
+        r"開場\s*(\d{1,2}:\d{2})\s*/\s*開演\s*(\d{1,2}:\d{2})"
+        r"(?:\s*(?:/\s*終演\s*(\d{1,2}:\d{2})|\(\s*終演\s*(\d{1,2}:\d{2})\s*\)))?",
+        old)
+    new_range = re.fullmatch(
+        r"(?:開演\s*)?(\d{1,2}:\d{2})\s*(?:[〜~\-]\s*(\d{1,2}:\d{2})?)?", new)
+    if not old_pair or not new_range or source_rank(current, "time") < 2:
+        return None
     old_starts, old_doors = time_parts(old)
     new_starts, new_doors = time_parts(new)
-    return (len(old_starts) == len(old_doors) == len(new_starts) == 1
+    if not (len(old_starts) == len(old_doors) == len(new_starts) == 1
             and not new_doors and old_starts == new_starts
-            and old_doors[0] <= old_starts[0])
+            and old_doors[0] <= old_starts[0]):
+        return None
+    new_end = new_range.group(2)
+    if not new_end:
+        return current["time"]
+    h, m = map(int, new_end.split(":"))
+    if h >= 24 or m >= 60:
+        return None
+    new_end = f"{h:02d}:{m:02d}"
+    if new_end < old_starts[0]:
+        return None
+    return f"開場{old_doors[0]}／開演{old_starts[0]}（終演{new_end}）"
 
 
 def parse_event_guide(event_guide):
@@ -548,9 +571,22 @@ def reconcile_official_guide(saved, candidates, manual=(), verified=(), checked_
                 if not newer:
                     continue
                 previous = next_record.get(field)
-                if field == "time" and _retain_verified_door_time(current, candidate):
-                    evidence[field] = field_provenance(current, field)
-                    continue
+                if field == "time":
+                    supplemented = _supplement_verified_guide_time(current, candidate)
+                    if supplemented is not None:
+                        if supplemented == previous:
+                            evidence[field] = field_provenance(current, field)
+                            continue
+                        # The new source verifies the end; the saved evidence
+                        # verifies the retained door. Do not conflate them.
+                        newer = supplemented
+                        next_record["opening_time_sources"] = (
+                            current.get("opening_time_sources")
+                            or [field_provenance(current, field)])
+                    elif previous != newer:
+                        # New explicit doors or a changed start supersede the
+                        # earlier opening-time evidence.
+                        next_record.pop("opening_time_sources", None)
                 if previous != newer:
                     changes.append({"field": field, "previous": previous or "",
                                     "official": newer, "source_url": url,

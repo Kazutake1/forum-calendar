@@ -242,7 +242,20 @@ def combine_performance(current: dict, incoming: dict) -> dict:
                 conflict={"field":"opening_time","existing":doors_a,"incoming":doors_b}
                 if conflict not in conflicts: conflicts.append(conflict)
         if len(chosen)==1:
-            merged["time"]=f"開場{chosen[0]}／開演{starts_a[0]}"
+            # Keep the end in the already-selected time value. A duplicate
+            # merge must not truncate a verified door/start/end record.
+            selected_time = unicodedata.normalize("NFKC", str(merged.get("time") or ""))
+            end_match = re.search(r"(?:終演|終了)\s*(\d{1,2}):(\d{2})", selected_time)
+            if not end_match:
+                end_match = re.fullmatch(r"(?:開演\s*)?\d{1,2}:\d{2}\s*[〜~\-]\s*(\d{1,2}):(\d{2})", selected_time)
+            end_suffix = ""
+            if end_match:
+                h, m = map(int, end_match.groups())
+                if h < 24 and m < 60:
+                    end_time = f"{h:02d}:{m:02d}"
+                    if end_time >= starts_a[0]:
+                        end_suffix = f"（終演{end_time}）"
+            merged["time"]=f"開場{chosen[0]}／開演{starts_a[0]}{end_suffix}"
             merged["opening_time_sources"]=[field_provenance(e,"time") for e in (current,incoming) if time_parts(e.get("time"))[1]]
     if merged.get("hall") != current.get("hall"):
         merged["venues"]=incoming.get("venues") or [incoming["hall"]]

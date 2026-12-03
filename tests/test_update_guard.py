@@ -670,11 +670,54 @@ class UpdateSafetyTests(unittest.TestCase):
             self.assertEqual(len(held), 1)
 
     def test_guide_door_only_or_ambiguous_time_is_not_a_start(self):
-        for raw in ("開場：午前9時40分", "午前10時（開場：未定）",
+        for raw in ("開場：午前9時40分",
                     "午前10時（開場：午前11時）",
                     "午前10時（開場：午前9時40分） 午後2時（開場：午後1時40分）"):
             self.assertEqual(update_events._guide_time(raw), ("", False))
         self.assertEqual(update_events._guide_time("午前10時"), ("10:00〜", True))
+        self.assertEqual(update_events._guide_time("午前10時（開場：未定）"), ("10:00〜", True))
+        self.assertEqual(update_events._guide_time("午前10時〜午前10時30分（開場：未定）"), ("10:00〜10:30", True))
+        self.assertEqual(update_events._guide_time("午前10時（開場：未定） 午後2時（開場：未定）"), ("", False))
+
+    def test_guide_unknown_door_does_not_drop_confirmed_event(self):
+        html = """<h2>確認済み演奏会</h2>
+            <h3>開催日</h3><p>令和9年3月18日</p>
+            <h3>時間</h3><p>午前10時（開場：未定）</p>
+            <h3>開催場所</h3><p>小ホール</p>"""
+        response = type("Response", (), {"text": html})()
+        with patch("update_events.get", return_value=response), \
+             patch("update_events.jst_today", return_value=date(2026, 12, 3)):
+            rows = parse_event_guide("https://www.city.inazawa.aichi.jp/ica/0000002507.html")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["time"], "10:00〜")
+        self.assertIn("time", rows[0]["verified_fields"])
+
+    def test_guide_adds_end_without_erasing_verified_door(self):
+        url = "https://www.city.inazawa.aichi.jp/ica/0000002507.html"
+        current = {"date": "2027-03-18", "hall": "小ホール", "title": "確認済み演奏会",
+                   "time": "開場09:40／開演10:00", "price": "1,000円",
+                   "source": "event_guide", "source_type": "city_event_guide",
+                   "source_url": url, "source_verified": True,
+                   "verified_fields": ["date", "title", "hall", "time"]}
+        incoming = dict(current, time="10:00〜10:30", price="")
+        rows, accepted, held = reconcile_official_guide([current], [incoming])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(len(accepted), 1)
+        self.assertEqual(held, [])
+        full = rows[0]
+        self.assertEqual(full["time"], "開場09:40／開演10:00（終演10:30）")
+        self.assertEqual(full["price"], "1,000円")
+        self.assertEqual(full["opening_time_sources"][0]["source_url"], url)
+        again, _, _ = reconcile_official_guide([full], [incoming])
+        self.assertEqual(again, [full])
+        omitted, _, _ = reconcile_official_guide([full], [dict(incoming, time="10:00〜")])
+        self.assertEqual(omitted, [full])
+        revised, _, _ = reconcile_official_guide([full], [dict(incoming, time="10:00〜10:45")])
+        self.assertEqual(revised[0]["time"], "開場09:40／開演10:00（終演10:45）")
+        moved, _, _ = reconcile_official_guide([full], [dict(incoming, time="11:00〜11:30")])
+        self.assertEqual(moved[0]["time"], "11:00〜11:30")
+        self.assertNotIn("opening_time_sources", moved[0])
+        self.assertEqual(dedupe([full, full])[0]["time"], full["time"])
 
     def test_city_event_calendar_uses_city_rank_not_event_official_rank(self):
         event_date = date.today() + timedelta(days=30)

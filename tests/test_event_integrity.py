@@ -24,6 +24,14 @@ class IdentityAndEvidenceTests(unittest.TestCase):
         self.assertTrue(same_performance(event("開場17:30／開演18:00"), event("開演18:00")))
         self.assertFalse(same_performance(event("開場17:30"), event("開演18:00")))
 
+    def test_duplicate_merge_preserves_selected_verified_end(self):
+        full = event("開場09:40／開演10:00（終演10:30）")
+        self.assertEqual(combine_performance(full, full)["time"], full["time"])
+        full = event("開場09:40／開演10:00／終演10:30")
+        self.assertEqual(combine_performance(full, full)["time"],
+                         "開場09:40／開演10:00（終演10:30）")
+        self.assertFalse(same_performance(full, event("開演11:00")))
+
     def test_unknown_time_requires_evidence(self):
         self.assertFalse(same_performance(event(""), event("18:00〜")))
         self.assertFalse(same_performance(event(""), event("")))
