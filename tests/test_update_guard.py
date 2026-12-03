@@ -718,6 +718,13 @@ class UpdateSafetyTests(unittest.TestCase):
         self.assertEqual(moved[0]["time"], "11:00〜11:30")
         self.assertNotIn("opening_time_sources", moved[0])
         self.assertEqual(dedupe([full, full])[0]["time"], full["time"])
+        # A newer explicit opening time must not remove a verified end.
+        door_changed, _, _ = reconcile_official_guide(
+            [full], [dict(incoming, time="開場09:30／開演10:00")])
+        self.assertEqual(door_changed[0]["time"], "開場09:30／開演10:00（終演10:30）")
+        no_doors = dict(current, time="10:00〜10:30")
+        end_kept, _, _ = reconcile_official_guide([no_doors], [dict(incoming, time="10:00〜")])
+        self.assertEqual(end_kept[0]["time"], "10:00〜10:30")
 
     def test_city_event_calendar_uses_city_rank_not_event_official_rank(self):
         event_date = date.today() + timedelta(days=30)

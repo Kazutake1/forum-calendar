@@ -211,6 +211,115 @@ def city_verified(e: dict, field: str) -> bool:
     except (TypeError, ValueError): return False
     return host == CITY_HOST and source_rank(e, field) >= 2
 
+def single_time_components(value):
+    """Parse only explicit, unambiguous single-performance clock formats."""
+    text = unicodedata.normalize("NFKC", str(value or "")).strip()
+    clock = r"\d{1,2}:\d{2}"
+    match = re.fullmatch(
+        rf"(?:開場\s*(?P<door>{clock})\s*/\s*)?"
+        rf"(?:開演|開始)?\s*(?P<start>{clock})"
+        rf"(?:\s*[〜~\-]\s*(?P<range_end>{clock})?)?"
+        rf"(?:\s*(?:/\s*(?:終演|終了)\s*(?P<slash_end>{clock})|"
+        rf"\(\s*(?:終演|終了)\s*(?P<paren_end>{clock})\s*\)))?"
+        rf"(?:\s*\(\s*開場\s*(?P<post_door>{clock})\s*\))?", text)
+    if not match:
+        return None
+
+    def normalize(value):
+        if not value:
+            return ""
+        hour, minute = map(int, value.split(":"))
+        return f"{hour:02d}:{minute:02d}" if hour < 24 and minute < 60 else ""
+
+    starts = normalize(match["start"])
+    doors = [normalize(match[k]) for k in ("door", "post_door") if match[k]]
+    ends = [normalize(match[k]) for k in ("range_end", "slash_end", "paren_end") if match[k]]
+    if not starts or len(doors) > 1 or len(ends) > 1:
+        return None
+    door = doors[0] if doors else ""
+    end = ends[0] if ends else ""
+    if door and door > starts:
+        return None
+    # An invalid end is not a confirmed clock.
+    return {"start": starts, "door": door, "end": end if end >= starts else ""}
+
+
+def _component_evidence(record, component, value):
+    saved = record.get("time_component_sources")
+    item = saved.get(component) if isinstance(saved, dict) else None
+    if isinstance(item, dict) and item.get("value") == value and isinstance(item.get("proof"), dict):
+        return dict(item["proof"])
+    if component == "door":
+        old = record.get("opening_time_sources")
+        # Legacy mixed-source records can carry a separate door proof.
+        if isinstance(old, list) and len(old) == 1 and isinstance(old[0], dict):
+            return dict(old[0])
+    return field_provenance(record, "time")
+
+
+def merge_single_times(current, incoming, selected, *, prefer_incoming=False):
+    """Merge compatible clock components after the caller verifies identity.
+
+    Never infer an end or door for a different start. Retain field-specific
+    evidence so a higher-ranked start cannot promote a lower-ranked end.
+    """
+    a = single_time_components(current.get("time"))
+    b = single_time_components(incoming.get("time"))
+    chosen = single_time_components(selected)
+    if not a or not b or not chosen or a["start"] != b["start"] or chosen["start"] != a["start"]:
+        return None
+    if not any(a[k] or b[k] for k in ("door", "end")):
+        return None
+    values, proofs, conflicts = {}, {}, []
+    for key in ("start", "door", "end"):
+        x, y = a[key], b[key]
+        xp, yp = _component_evidence(current, key, x), _component_evidence(incoming, key, y)
+        xr = source_rank({"field_sources": {"time": xp}}, "time")
+        yr = source_rank({"field_sources": {"time": yp}}, "time")
+        # End-time enrichment must be verified or already selected by the
+        # caller's existing source-priority rules. Do not add an X guess.
+        if key == "end" and x != y and not (x and y):
+            if x and xr < 2 and chosen[key] != x:
+                x = ""
+            if y and yr < 2 and chosen[key] != y:
+                y = ""
+        use_new = not x or bool(y and (yr > xr or (prefer_incoming and yr == xr)))
+        if x and y and x != y and xr == yr and xr > 0 and not prefer_incoming:
+            conflict = {"field": "opening_time" if key == "door" else "end_time",
+                        "existing": x, "incoming": y, "source_url": yp.get("source_url", "")}
+            if conflict not in conflicts:
+                conflicts.append(conflict)
+        value, proof = (y, yp) if use_new else (x, xp)
+        if value:
+            values[key] = value
+            proofs[key] = {"value": value, "proof": proof}
+    start = values["start"]
+    door, end = values.get("door", ""), values.get("end", "")
+    if door:
+        result = f"開場{door}／開演{start}" + (f"（終演{end}）" if end else "")
+    elif end:
+        result = selected if chosen["end"] == end else f"{start}〜{end}"
+    else:
+        result = selected if not chosen["end"] and not chosen["door"] else f"{start}〜"
+    return result, proofs, conflicts
+
+
+def apply_time_component_evidence(record, proofs):
+    """Keep separate evidence only when necessary; preserve legacy time proof."""
+    start_proof = proofs["start"]["proof"]
+    fields = dict(record.get("field_sources") or {})
+    fields["time"] = start_proof
+    record["field_sources"] = fields
+    if any(item["proof"] != start_proof for item in proofs.values()):
+        record["time_component_sources"] = proofs
+    else:
+        record.pop("time_component_sources", None)
+    if "door" in proofs:
+        record["opening_time_sources"] = [proofs["door"]["proof"]]
+    else:
+        record.pop("opening_time_sources", None)
+
+
 def combine_performance(current: dict, incoming: dict) -> dict:
     """Merge a *proven* single performance; keep conflicts for review."""
     merged = dict(current)
@@ -231,32 +340,20 @@ def combine_performance(current: dict, incoming: dict) -> dict:
             if conflict not in conflicts: conflicts.append(conflict)
         elif old and field not in evidence:
             evidence[field]=field_provenance(current,field)
-    # Door-opening time is distinct from the start time: retain both.
-    starts_a,doors_a=time_parts(current.get("time"))
-    starts_b,doors_b=time_parts(incoming.get("time"))
-    if len(starts_a)==len(starts_b)==1 and starts_a==starts_b and (doors_a or doors_b):
-        chosen=doors_a or doors_b
-        if doors_a and doors_b and doors_a != doors_b:
-            chosen=doors_b if source_rank(incoming,"time")>source_rank(current,"time") else doors_a
-            if source_rank(incoming,"time")==source_rank(current,"time"):
-                conflict={"field":"opening_time","existing":doors_a,"incoming":doors_b}
-                if conflict not in conflicts: conflicts.append(conflict)
-        if len(chosen)==1:
-            # Keep the end in the already-selected time value. A duplicate
-            # merge must not truncate a verified door/start/end record.
-            selected_time = unicodedata.normalize("NFKC", str(merged.get("time") or ""))
-            end_match = re.search(r"(?:終演|終了)\s*(\d{1,2}):(\d{2})", selected_time)
-            if not end_match:
-                end_match = re.fullmatch(r"(?:開演\s*)?\d{1,2}:\d{2}\s*[〜~\-]\s*(\d{1,2}):(\d{2})", selected_time)
-            end_suffix = ""
-            if end_match:
-                h, m = map(int, end_match.groups())
-                if h < 24 and m < 60:
-                    end_time = f"{h:02d}:{m:02d}"
-                    if end_time >= starts_a[0]:
-                        end_suffix = f"（終演{end_time}）"
-            merged["time"]=f"開場{chosen[0]}／開演{starts_a[0]}{end_suffix}"
-            merged["opening_time_sources"]=[field_provenance(e,"time") for e in (current,incoming) if time_parts(e.get("time"))[1]]
+    resolved = merge_single_times(current, incoming, merged.get("time"))
+    if resolved:
+        merged["time"], proofs, time_conflicts = resolved
+        merged["field_sources"] = evidence
+        apply_time_component_evidence(merged, proofs)
+        evidence = merged["field_sources"]
+        for conflict in time_conflicts:
+            if conflict not in conflicts:
+                conflicts.append(conflict)
+    elif merged.get("time") != current.get("time"):
+        for name in ("time_component_sources", "opening_time_sources"):
+            merged.pop(name, None)
+            if name in incoming:
+                merged[name] = incoming[name]
     if merged.get("hall") != current.get("hall"):
         merged["venues"]=incoming.get("venues") or [incoming["hall"]]
     if evidence: merged["field_sources"]=evidence

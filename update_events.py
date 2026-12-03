@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 import requests
-from event_integrity import same_performance, combine_performance, normalize_title, source_rank, field_provenance, time_parts
+from event_integrity import same_performance, combine_performance, normalize_title, source_rank, field_provenance, time_parts, merge_single_times, apply_time_component_evidence
 from jr_walking_web import parse_jr_inazawa_walks, NoJrCourse, JrSearchUnavailable, discover_brochure_review
 from bs4 import BeautifulSoup, NavigableString
 
@@ -174,7 +174,7 @@ def sanitize_event(e):
     if e.get("official_url"):
         u=clean(e.get("official_url"),500); pu=urlparse(u)
         if pu.scheme=="https" and pu.hostname and not any(ch in u for ch in ['"',"'","<",">"]): out["official_url"]=u
-    for name in ("event_id","performance_id","source_type","source_url","source_verified","verified_fields","event_specific","field_sources","review_conflicts","opening_time_sources","previous_titles","official_change_history"):
+    for name in ("event_id","performance_id","source_type","source_url","source_verified","verified_fields","event_specific","field_sources","review_conflicts","opening_time_sources","time_component_sources","previous_titles","official_change_history"):
         if name in e: out[name]=e[name]
     for name in ("date","title","hall","time","price","official_url"):
         for suffix in ("_source_type","_source_url","_source_verified","_event_specific"):
@@ -350,39 +350,6 @@ def _guide_time(text):
                 else times[0] + "〜" + times[1]), True
     return "", False
 
-
-def _supplement_verified_guide_time(current, candidate):
-    """Keep verified doors/end for a repeated single start with no new doors.
-
-    Return None for an ambiguous or different performance. Explicit new doors
-    remain authoritative; an old door is never carried over to a changed start.
-    """
-    old = unicodedata.normalize("NFKC", str(current.get("time") or ""))
-    new = unicodedata.normalize("NFKC", str(candidate.get("time") or ""))
-    old_pair = re.fullmatch(
-        r"開場\s*(\d{1,2}:\d{2})\s*/\s*開演\s*(\d{1,2}:\d{2})"
-        r"(?:\s*(?:/\s*終演\s*(\d{1,2}:\d{2})|\(\s*終演\s*(\d{1,2}:\d{2})\s*\)))?",
-        old)
-    new_range = re.fullmatch(
-        r"(?:開演\s*)?(\d{1,2}:\d{2})\s*(?:[〜~\-]\s*(\d{1,2}:\d{2})?)?", new)
-    if not old_pair or not new_range or source_rank(current, "time") < 2:
-        return None
-    old_starts, old_doors = time_parts(old)
-    new_starts, new_doors = time_parts(new)
-    if not (len(old_starts) == len(old_doors) == len(new_starts) == 1
-            and not new_doors and old_starts == new_starts
-            and old_doors[0] <= old_starts[0]):
-        return None
-    new_end = new_range.group(2)
-    if not new_end:
-        return current["time"]
-    h, m = map(int, new_end.split(":"))
-    if h >= 24 or m >= 60:
-        return None
-    new_end = f"{h:02d}:{m:02d}"
-    if new_end < old_starts[0]:
-        return None
-    return f"開場{old_doors[0]}／開演{old_starts[0]}（終演{new_end}）"
 
 
 def parse_event_guide(event_guide):
@@ -571,22 +538,18 @@ def reconcile_official_guide(saved, candidates, manual=(), verified=(), checked_
                 if not newer:
                     continue
                 previous = next_record.get(field)
+                time_proofs = None
                 if field == "time":
-                    supplemented = _supplement_verified_guide_time(current, candidate)
-                    if supplemented is not None:
-                        if supplemented == previous:
+                    resolved = merge_single_times(current, candidate, newer, prefer_incoming=True)
+                    if resolved and source_rank(current, "time") >= 2:
+                        newer, time_proofs, _ = resolved
+                        # A repeated incomplete listing must be idempotent.
+                        if newer == previous and not current.get("time_component_sources"):
                             evidence[field] = field_provenance(current, field)
                             continue
-                        # The new source verifies the end; the saved evidence
-                        # verifies the retained door. Do not conflate them.
-                        newer = supplemented
-                        next_record["opening_time_sources"] = (
-                            current.get("opening_time_sources")
-                            or [field_provenance(current, field)])
                     elif previous != newer:
-                        # New explicit doors or a changed start supersede the
-                        # earlier opening-time evidence.
                         next_record.pop("opening_time_sources", None)
+                        next_record.pop("time_component_sources", None)
                 if previous != newer:
                     changes.append({"field": field, "previous": previous or "",
                                     "official": newer, "source_url": url,
@@ -601,6 +564,10 @@ def reconcile_official_guide(saved, candidates, manual=(), verified=(), checked_
                     "source_type": "city_event_guide", "source_url": url,
                     "verified": True, "event_specific": False,
                 }
+                if time_proofs:
+                    next_record["field_sources"] = evidence
+                    apply_time_component_evidence(next_record, time_proofs)
+                    evidence = next_record["field_sources"]
             if changes:
                 next_record["official_change_history"] = (
                     list(next_record.get("official_change_history") or []) + changes

@@ -32,6 +32,20 @@ class IdentityAndEvidenceTests(unittest.TestCase):
                          "開場09:40／開演10:00（終演10:30）")
         self.assertFalse(same_performance(full, event("開演11:00")))
 
+    def test_component_rank_survives_repeated_merges(self):
+        guide = dict(source_type="city_event_guide",
+                     source_url="https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+                     source_verified=True, verified_fields=["time"])
+        schedule = dict(guide, source_type="city_schedule",
+                        source_url="https://www.city.inazawa.aichi.jp/ica/0000004875.html")
+        old = event("開場09:40／開演10:00（終演10:30）", **schedule)
+        mixed = combine_performance(old, event("10:00〜", **guide))
+        self.assertEqual(mixed["time"], old["time"])
+        self.assertEqual(mixed["time_component_sources"]["end"]["proof"]["source_type"], "city_schedule")
+        revised = combine_performance(mixed, event("10:00〜10:45", **guide))
+        self.assertEqual(revised["time"], "開場09:40／開演10:00（終演10:45）")
+        self.assertEqual(revised["time_component_sources"]["door"]["proof"]["source_type"], "city_schedule")
+
     def test_unknown_time_requires_evidence(self):
         self.assertFalse(same_performance(event(""), event("18:00〜")))
         self.assertFalse(same_performance(event(""), event("")))
