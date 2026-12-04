@@ -23,10 +23,17 @@ assert.equal(all.filter(x=>/^schedule-(12|01)-/.test(x.id||'')).length,45);
 assert.equal(all.filter(x=>x.source_confirmed===true).length,58+45);
 assert.equal(all.reviewWarnings.length,0,'approved events must not display spurious warnings');
 assert.equal(all.filter(x=>x.date==='2026-12-13'&&x.hall==='大ホール').length,1);
-assert.equal(all.find(x=>x.id==='schedule-12-10').title,'劇団四季「コーラスライン」');
-assert.equal(all.find(x=>x.id==='schedule-12-10').time,'16:30〜（終演18:55）');
-assert.equal(all.find(x=>x.id==='schedule-12-10').time_supplement.end_time,'18:55');
-assert.equal(all.find(x=>x.id==='schedule-12-10').source_type,'city_event_guide');
+const chorus=all.find(x=>x.id==='schedule-12-10');
+assert.equal(chorus.title,'劇団四季「コーラスライン」');
+// Daily data may add an officially verified doors time after the schedule is
+// reviewed. If present, the overlay must retain it, not just the start and end.
+const chorusOfficial=base.find(x=>x.date==='2026-12-13'&&x.hall==='大ホール'&&x.title===chorus.title);
+assert.ok(chorusOfficial,'the event must still match the official listing');
+const chorusTime=chorusOfficial.time;
+assert.match(chorusTime,/^(?:16:30〜|開場(?:[01]?\d|2[0-3]):[0-5]\d／開演16:30)$/);
+assert.equal(chorus.time,`${chorusTime}（終演18:55）`);
+assert.equal(chorus.time_supplement.end_time,'18:55');
+assert.equal(chorus.source_type,'city_event_guide');
 assert.equal(all.filter(x=>x.date==='2027-01-10'&&x.hall==='中ホール').length,1);
 assert.equal(all.find(x=>x.id==='schedule-01-05').source_type,'city_event_guide');
 assert.equal(all.filter(x=>x.date==='2027-01-17'&&x.hall==='大ホール').length,1);
@@ -113,6 +120,7 @@ for(const [time,expected,warning,start,end] of [
   ['','16:30-18:55',false,undefined,undefined],
   ['   ','16:30-18:55',false,undefined,undefined],
   ['開場17:00','開場17:00',true,undefined,undefined],
+  ['開場15:45／開演16:30','開場15:45／開演16:30（終演18:55）',false,undefined,'18:55'],
   ['16:30〜','16:30〜（終演18:55）',false,undefined,'18:55']
 ]){
   const input=base.map(e=>e.date==='2026-12-13'&&e.hall==='大ホール'?{...e,time}:e);
