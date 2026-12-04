@@ -921,7 +921,7 @@
   {
     "date": "2026-12-13",
     "hall": "大ホール",
-    "time": "16:30〜",
+    "time": "開場15:45／開演16:30",
     "title": "劇団四季「コーラスライン」",
     "price": "S席11,000円・A席9,000円",
     "venues": [
@@ -956,12 +956,29 @@
         "verified": true,
         "event_specific": false
       }
-    }
+    },
+    "opening_time_sources": [
+      {
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "verified": true,
+        "event_specific": false
+      }
+    ],
+    "official_change_history": [
+      {
+        "field": "time",
+        "previous": "16:30〜",
+        "official": "開場15:45／開演16:30",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "checked_at": "2026-12-04T11:03:42+00:00"
+      }
+    ]
   },
   {
     "date": "2027-01-10",
     "hall": "中ホール",
-    "time": "14:00〜",
+    "time": "開場13:30／開演14:00",
     "title": "音楽家の集いVol.114「尾髙詩音里＆新庄龍馬デュオリサイタル」",
     "price": "1,000円",
     "venues": [
@@ -997,6 +1014,14 @@
         "event_specific": false
       }
     },
+    "opening_time_sources": [
+      {
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "verified": true,
+        "event_specific": false
+      }
+    ],
     "previous_titles": [
       "音楽家の集い Vol.114 尾髙詩音里＆新庄龍馬 デュオリサイタル"
     ],
@@ -1007,13 +1032,20 @@
         "official": "音楽家の集いVol.114「尾髙詩音里＆新庄龍馬デュオリサイタル」",
         "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
         "checked_at": "2026-11-08T04:22:24+00:00"
+      },
+      {
+        "field": "time",
+        "previous": "14:00〜",
+        "official": "開場13:30／開演14:00",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "checked_at": "2026-12-04T11:03:42+00:00"
       }
     ]
   },
   {
     "date": "2027-01-23",
     "hall": "小ホール",
-    "time": "14:00〜",
+    "time": "開場13:30／開演14:00",
     "title": "古今亭文菊独演会",
     "price": "3,000円",
     "venues": [
@@ -1049,6 +1081,14 @@
         "event_specific": false
       }
     },
+    "opening_time_sources": [
+      {
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "verified": true,
+        "event_specific": false
+      }
+    ],
     "previous_titles": [
       "春風亭朝枝独演会"
     ],
@@ -1066,13 +1106,20 @@
         "official": "14:00〜",
         "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
         "checked_at": "2026-11-08T04:22:24+00:00"
+      },
+      {
+        "field": "time",
+        "previous": "14:00〜",
+        "official": "開場13:30／開演14:00",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "checked_at": "2026-12-04T11:03:42+00:00"
       }
     ]
   },
   {
     "date": "2027-02-27",
     "hall": "中ホール",
-    "time": "14:00〜",
+    "time": "開場13:30／開演14:00",
     "title": "音楽家の集い2026「モーツァルト レクイエムニ短調K.626」",
     "price": "1,000円",
     "venues": [
@@ -1108,6 +1155,14 @@
         "event_specific": false
       }
     },
+    "opening_time_sources": [
+      {
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "verified": true,
+        "event_specific": false
+      }
+    ],
     "previous_titles": [
       "音楽家の集い Vol.115 パクスコーラス モーツァルト／レクイエム"
     ],
@@ -1118,6 +1173,13 @@
         "official": "音楽家の集い2026「モーツァルト レクイエムニ短調K.626」",
         "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
         "checked_at": "2026-12-01T10:56:06+00:00"
+      },
+      {
+        "field": "time",
+        "previous": "14:00〜",
+        "official": "開場13:30／開演14:00",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "checked_at": "2026-12-04T11:03:42+00:00"
       }
     ]
   },
@@ -1203,7 +1265,7 @@
   {
     "date": "2027-03-22",
     "hall": "大ホール",
-    "time": "14:00〜",
+    "time": "開場13:30／開演14:00",
     "title": "ワンコインコンサートスペシャル「音楽三昧」～ドイツ編～",
     "price": "1,000円",
     "venues": [
@@ -1239,6 +1301,14 @@
         "event_specific": false
       }
     },
+    "opening_time_sources": [
+      {
+        "source_type": "city_event_guide",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "verified": true,
+        "event_specific": false
+      }
+    ],
     "previous_titles": [
       "ワンコインコンサートスペシャル 音楽三昧「ドイツ編」"
     ],
@@ -1256,6 +1326,13 @@
         "official": "14:00〜",
         "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
         "checked_at": "2026-12-01T10:56:06+00:00"
+      },
+      {
+        "field": "time",
+        "previous": "14:00〜",
+        "official": "開場13:30／開演14:00",
+        "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
+        "checked_at": "2026-12-04T11:03:42+00:00"
       }
     ]
   }

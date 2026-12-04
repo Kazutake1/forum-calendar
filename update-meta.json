@@ -1,29 +1,13 @@
 {
   "status": "ok",
-  "updated_at": "2026-12-01T10:56:06+00:00",
-  "updated_at_jst": "2026/12/01 19:56",
-  "last_successful_source_at": "2026-12-01T10:56:06+00:00",
-  "last_successful_forum_at": "2026-12-01T10:56:06+00:00",
-  "last_successful_park_at": "2026-12-01T10:56:06+00:00",
+  "updated_at": "2026-12-04T11:03:42+00:00",
+  "updated_at_jst": "2026/12/04 20:04",
+  "last_successful_source_at": "2026-12-04T11:03:42+00:00",
+  "last_successful_forum_at": "2026-12-04T11:03:42+00:00",
+  "last_successful_park_at": "2026-12-04T11:03:42+00:00",
   "event_count": 79,
   "schedule_replaced": false,
-  "guide_review_candidates": [
-    {
-      "date": "2027-03-18",
-      "hall": "小ホール",
-      "title": "モーニングクラシックVol.4「コントラバスアンサンブル」（2月5日発売開始）",
-      "time": "10:00〜",
-      "reason": "既存情報との同一公演を特定できません",
-      "source_url": "https://www.city.inazawa.aichi.jp/ica/0000002507.html",
-      "existing": [
-        {
-          "title": "Morning Classic Vol.4",
-          "time": ""
-        }
-      ],
-      "checked_at": "2026-12-01T10:56:06+00:00"
-    }
-  ],
+  "guide_review_candidates": [],
   "schedule_pdf_review": {
     "status": "unchanged",
     "source_url": "https://www.city.inazawa.aichi.jp/ica/cmsfiles/contents/0000004/4875/event26_1011.pdf",
@@ -62,8 +46,7 @@
   "notes": [
     "イベント案内URL: fixed https://www.city.inazawa.aichi.jp/ica/0000002507.html",
     "催事予定表URL: fixed https://www.city.inazawa.aichi.jp/ica/0000004875.html",
-    "公式イベント案内: 同一性未確認の1件を保留（詳細はguide_review_candidates）",
-    "公式イベント案内: 安全に採用した5件",
+    "公式イベント案内: 安全に採用した6件",
     "確認済み催事予定表は変更なし: 2026-10, 2026-11",
     "確認済み催事予定表は変更なし: 2026-12, 2027-01",
     "文化の丘公園（市公式） 0件 / カレンダー13ページ確認",
