@@ -130,5 +130,28 @@
     "x_source_url": "https://x.com/vorlesen_info/status/2122887530567569504",
     "performance_count": 2,
     "source_note": "公式チケットサイトに稲沢中ホール2公演（14:30／17:30）を個別掲載。各開場（14:00／17:00）は主催者公式X告知画像で確認。出演：堀内賢雄、山中真尋、寺島惇太、宇田川かいと。料金・終演時刻は未確認。同一作品の同日2回公演として1イベントにまとめて表示し、別々のイベントを生成しない。"
+  },
+  {
+    "id": "manual-20270606-tokunaga-concert-tour",
+    "date": "2027-06-06",
+    "title": "徳永英明 コンサートツアー2027",
+    "hall": "大ホール",
+    "venues": [
+      "大ホール"
+    ],
+    "time": "開場15:15／開演16:00",
+    "price": "",
+    "source_type": "event_official",
+    "source_url": "https://www.tokunagaandtonys.com/contents/1124603",
+    "source_verified": true,
+    "event_specific": true,
+    "verified_fields": [
+      "date",
+      "title",
+      "hall",
+      "time"
+    ],
+    "x_source_url": "https://x.com/musicmdata/status/2126211628547076349",
+    "source_note": "徳永英明公式サイト「コンサートツアー2027 開催決定！」の稲沢公演欄で開催日・大ホール・開場15:15・開演16:00を確認。一般発売日未定。料金・終演時刻は未確認のため空欄。問い合わせ先：サンデーフォークプロモーション。"
   }
 ]
