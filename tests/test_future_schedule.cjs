@@ -14,6 +14,7 @@ for(const file of ['manual-events.js','verified-schedule.js','verified-future-sc
   vm.runInContext(fs.readFileSync(path.join(ROOT,file),'utf8'),ctx);
 const base=ctx.window.mergeVerifiedForumSchedule(
   ctx.window.mergeForumEvents(auto,manual),old);
+const originalFuture=JSON.stringify(future);
 const all=ctx.window.mergeFutureForumSchedule(base,future);
 assert.equal(future.events.length,45);
 assert.equal(future.events.filter(x=>x.date.startsWith('2026-12')).length,24);
@@ -21,7 +22,8 @@ assert.equal(future.events.filter(x=>x.date.startsWith('2027-01')).length,21);
 assert.equal(all.length,base.length+45-4,'only four individually established overlaps collapse');
 assert.equal(all.filter(x=>/^schedule-(12|01)-/.test(x.id||'')).length,45);
 assert.equal(all.filter(x=>x.source_confirmed===true).length,58+45);
-assert.equal(all.reviewWarnings.length,0,'approved events must not display spurious warnings');
+const correctedIds=['schedule-12-19','schedule-01-20','schedule-01-21'];
+assert.deepEqual(Array.from(all.reviewWarnings),correctedIds,'only the three source conflicts should be flagged');
 assert.equal(all.filter(x=>x.date==='2026-12-13'&&x.hall==='大ホール').length,1);
 const highSchool=all.filter(x=>x.date==='2026-12-20'&&x.hall==='大ホール');
 assert.equal(highSchool.length,1,'the division must not add a second event');
@@ -29,11 +31,43 @@ assert.equal(highSchool[0].id,'schedule-12-19');
 assert.equal(highSchool[0].title,"令和8年度　愛知県アンサンブルコンテスト西尾張地区大会（高等学校の部）");
 const highSchoolOriginal=future.events.find(x=>x.id==='schedule-12-19');
 assert.equal(highSchool[0].schedule_title,highSchoolOriginal.title);
-assert.equal(highSchool[0].time,highSchoolOriginal.time);
-assert.equal(highSchool[0].source_url,highSchoolOriginal.source_url);
-assert.equal(highSchool[0].field_sources.title.source_url,'https://aiba.cloud/contest-aichi.html');
-assert.equal(highSchool[0].field_sources.title.verified,true);
-assert.equal(ctx.window.mergeFutureForumSchedule(all,future).find(x=>x.id==='schedule-12-19').title,highSchool[0].title);
+assert.equal(highSchool[0].time,'開演9:55／終演18:10');
+assert.equal(highSchool[0].schedule_time,highSchoolOriginal.time);
+assert.equal(highSchool[0].schedule_source_url,highSchoolOriginal.source_url);
+assert.equal(highSchool[0].field_sources.time.source_url,'https://www.aiba.cloud/wowari-e-h2026.html');
+assert.equal(highSchool[0].field_sources.time.verified,true);
+assert.equal(highSchool[0].field_sources.hall.source_url,highSchoolOriginal.source_url);
+for(const [id,hall,division] of [
+  ['schedule-01-20','大ホール','重奏'],
+  ['schedule-01-21','中ホール','個人']
+]){
+  const row=all.find(e=>e.id===id);
+  const original=future.events.find(e=>e.id===id);
+  assert.equal(row.date,'2027-01-31');
+  assert.equal(row.hall,hall);
+  assert.equal(row.title,'第39回 中部日本個人・重奏コンテスト 西尾張地区大会（高等学校・'+division+'の部）');
+  assert.equal(row.schedule_title,original.title);
+  assert.equal(row.time,original.time);
+  assert.equal(row.field_sources.title.source_url,'https://aiba.cloud/hb2026-36.pdf#page=1');
+  assert.equal(row.field_sources.time.source_url,original.source_url);
+  assert.equal(row.field_sources.time.source_type,'city_schedule');
+}
+for(const id of correctedIds){
+  const row=all.find(e=>e.id===id);
+  assert.equal(all.filter(e=>e.id===id).length,1);
+  assert.equal(row.detail_review.status,'要確認');
+  assert.equal(row.detail_review.conflicting_source_url,future.source_url);
+  assert.equal(row.official_url,row.field_sources.title.source_url);
+}
+for(const date of ['2026-12-24','2026-12-25']){
+  const middle=base.find(e=>e.date===date&&e.id?.includes('nishiowari-ensemble-middle'));
+  assert.ok(middle,'the existing middle-school event must remain present');
+  assert.deepEqual(all.filter(e=>e.id===middle.id),[middle]);
+}
+assert.equal(JSON.stringify(future),originalFuture,'the original PDF transcription must remain unchanged');
+const differentTime={...future,events:future.events.map(e=>e.id==='schedule-12-19'?{...e,time:'11:00-15:00'}:e)};
+const notOverridden=ctx.window.mergeFutureForumSchedule(base,differentTime).find(e=>e.id==='schedule-12-19');
+assert.equal(notOverridden.time,'11:00-15:00','do not apply the correction to changed source time');
 const chorus=all.find(x=>x.id==='schedule-12-10');
 assert.equal(chorus.title,'劇団四季「コーラスライン」');
 // Daily data may add an officially verified doors time after the schedule is
@@ -66,7 +100,8 @@ assert.equal(all.filter(x=>x.date==='2026-12-15').length,3);
 const replay=ctx.window.mergeFutureForumSchedule(all,future);
 assert.equal(replay.length,all.length,'repeated loading must never add duplicate events');
 assert.equal(replay.filter(x=>/^schedule-(12|01)-/.test(x.id||'')).length,45);
-assert.deepEqual(replay.map(x=>x.id),all.map(x=>x.id));
+assert.deepEqual(replay,all);
+assert.deepEqual(replay.reviewWarnings,all.reviewWarnings);
 
 const snapshot=JSON.stringify({auto,manual,old,future});
 assert.equal(JSON.stringify({auto:read('events.json'),manual:read('manual_events.json'),

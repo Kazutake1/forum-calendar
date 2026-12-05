@@ -74,19 +74,56 @@
     return data.events;
   }
 
-  // The city PDF omits the division; the organizer confirms it for this row.
-  const addVerifiedDivision = event => {
-    if (event.id!=='schedule-12-19' || event.date!=='2026-12-20' ||
-        event.hall!=='大ホール' || event.title!=="令和8年度　愛知県アンサンブルコンテスト西尾張地区大会" ||
-        event.detail_review) return event;
-    return {...event,
-      title:event.title+'（高等学校の部）',
-      schedule_title:event.title,
-      field_sources:{...(event.field_sources||{}),title:{
-        source_type:'organizer',source_url:'https://aiba.cloud/contest-aichi.html',
-        verified:true,event_specific:true
-      }}
+  // Corrections confirmed by the organizer for exact rows in the city PDF.
+  // Keep the original transcription and do not carry corrections to new rows.
+  const contestTitle='令和8年度　愛知県アンサンブルコンテスト西尾張地区大会';
+  const highSchoolProgram='https://www.aiba.cloud/wowari-e-h2026.html';
+  const januaryProgram='https://aiba.cloud/hb2026-36.pdf#page=1';
+  const januaryTitle='第39回 中部日本個人・重奏コンテスト 西尾張地区大会';
+  const contestCorrections=Object.freeze({
+    'schedule-12-19':{
+      date:'2026-12-20',hall:'大ホール',url:highSchoolProgram,
+      title:contestTitle+'（高等学校の部）',time:'開演9:55／終演18:10',
+      note:'主催者プログラムの開演・終演時刻を優先。催事予定表には10:00〜15:00と記載されています。'
+    },
+    'schedule-01-20':{
+      date:'2027-01-31',hall:'大ホール',url:januaryProgram,
+      title:januaryTitle+'（高等学校・重奏の部）',
+      note:'大会名は主催者要項を優先。時間は市の催事予定表の記載です（主催者要項に時刻の記載なし）。'
+    },
+    'schedule-01-21':{
+      date:'2027-01-31',hall:'中ホール',url:januaryProgram,
+      title:januaryTitle+'（高等学校・個人の部）',
+      note:'大会名は主催者要項を優先。時間は市の催事予定表の記載です（主催者要項に時刻の記載なし）。'
+    }
+  });
+  const applyContestCorrection = (event,warnings) => {
+    const correction=contestCorrections[event.id];
+    if(!correction || event.date!==correction.date || event.hall!==correction.hall ||
+       event.title!==contestTitle || event.source_type!=='city_schedule' ||
+       event.source_url!==SOURCE || event.detail_review ||
+       (correction.time && (event.time!=='10:00-15:00' ||
+                            SOURCES.sourceRank(event,'time')>2))) return event;
+    const evidence={source_type:'organizer',source_url:correction.url,
+      verified:true,event_specific:true};
+    const cityProof={...event,source_verified:true,
+      verified_fields:['date','hall','title','time']};
+    const updated={...event,title:correction.title,official_url:correction.url,
+      source_type:'organizer',source_url:correction.url,
+      schedule_source_url:SOURCE,schedule_title:event.title,
+      field_sources:{...(event.field_sources||{}),
+        date:SOURCES.fieldEvidence(cityProof,'date'),
+        hall:SOURCES.fieldEvidence(cityProof,'hall'),
+        title:evidence,time:SOURCES.fieldEvidence(cityProof,'time')},
+      detail_review:{status:'要確認',note:correction.note,conflicting_source_url:SOURCE}
     };
+    if(correction.time){
+      updated.time=correction.time;
+      updated.schedule_time=event.time;
+      updated.field_sources.time=evidence;
+    }
+    warnings.push(event.id);
+    return updated;
   };
   function merge(existing,data) {
     if(!Array.isArray(existing))throw new Error('既存イベントを確認できません');
@@ -191,7 +228,7 @@
         conflict(event,nearby[0],'同日・同会場・同時刻の別名催事を確認してください。');
       accepted.push(event);
     }
-    const combined=untouched.concat(accepted.map(addVerifiedDivision));
+    const combined=untouched.concat(accepted.map(event=>applyContestCorrection(event,warnings)));
     const oldWarnings=Array.isArray(existing.reviewWarnings)?existing.reviewWarnings:[];
     Object.defineProperty(combined,'reviewWarnings',{value:[...new Set([...oldWarnings,...warnings])]});
     return combined;
