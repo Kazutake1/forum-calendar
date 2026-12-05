@@ -1152,6 +1152,20 @@ const withForumDeadline=async(task,timeoutMs=6000)=>{
     return data.events;
   }
 
+  // The city PDF omits the division; the organizer confirms it for this row.
+  const addVerifiedDivision = event => {
+    if (event.id!=='schedule-12-19' || event.date!=='2026-12-20' ||
+        event.hall!=='大ホール' || event.title!=="令和8年度　愛知県アンサンブルコンテスト西尾張地区大会" ||
+        event.detail_review) return event;
+    return {...event,
+      title:event.title+'（高等学校の部）',
+      schedule_title:event.title,
+      field_sources:{...(event.field_sources||{}),title:{
+        source_type:'organizer',source_url:'https://aiba.cloud/contest-aichi.html',
+        verified:true,event_specific:true
+      }}
+    };
+  };
   function merge(existing,data) {
     if(!Array.isArray(existing))throw new Error('既存イベントを確認できません');
     const verified=validate(data).map(e=>({...e}));
@@ -1255,7 +1269,7 @@ const withForumDeadline=async(task,timeoutMs=6000)=>{
         conflict(event,nearby[0],'同日・同会場・同時刻の別名催事を確認してください。');
       accepted.push(event);
     }
-    const combined=untouched.concat(accepted);
+    const combined=untouched.concat(accepted.map(addVerifiedDivision));
     const oldWarnings=Array.isArray(existing.reviewWarnings)?existing.reviewWarnings:[];
     Object.defineProperty(combined,'reviewWarnings',{value:[...new Set([...oldWarnings,...warnings])]});
     return combined;
