@@ -21,7 +21,14 @@ assert.ok(verified.events.every(x=>!Object.hasOwn(x,'price')));
 assert.equal(after.length,mergedManual.length + 58 - 10);
 assert.equal(after.filter(x=>x.source_confirmed===true).length,58);
 // Added events are one record per date; two February performances share one card.
-assert.equal(originalManual.length,7);
+assert.equal(originalManual.length,8);
+const tokunaga = after.filter(e=>e.date==='2027-06-06'&&e.hall==='大ホール'&&e.title==='徳永英明 コンサートツアー2027');
+assert.equal(tokunaga.length,1);
+assert.equal(tokunaga[0].time,'開場15:15／開演16:00');
+assert.equal(tokunaga[0].price,'');
+assert.equal(tokunaga[0].source_type,'event_official');
+assert.equal(tokunaga[0].source_url,'https://www.tokunagaandtonys.com/contents/1124603');
+assert.equal(ctx.window.FORUM_EVENT_SOURCES.sourceRank(tokunaga[0],'time'),4);
 const ochiai = after.filter(e=>e.date==='2027-01-17'&&e.hall==='大ホール'&&e.title.includes('落合博満'));
 const vorlesen = after.filter(e=>e.date==='2027-02-28'&&e.hall==='中ホール'&&e.title.includes('フォアレーゼン'));
 assert.equal(ochiai.length,1);
