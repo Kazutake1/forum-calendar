@@ -153,5 +153,61 @@
     ],
     "x_source_url": "https://x.com/musicmdata/status/2126211628547076349",
     "source_note": "徳永英明公式サイト「コンサートツアー2027 開催決定！」の稲沢公演欄で開催日・大ホール・開場15:15・開演16:00を確認。一般発売日未定。料金・終演時刻は未確認のため空欄。問い合わせ先：サンデーフォークプロモーション。"
+  },
+  {
+    "id": "manual-20261224-nishiowari-ensemble-middle",
+    "date": "2026-12-24",
+    "title": "令和8年度 愛知県アンサンブルコンテスト 西尾張地区大会（中学生の部）",
+    "hall": "大ホール",
+    "venues": [
+      "大ホール"
+    ],
+    "time": "",
+    "price": "500円",
+    "source_type": "organizer",
+    "source_url": "https://aiba.cloud/contest-aichi.html",
+    "source_verified": true,
+    "event_specific": true,
+    "verified_fields": [
+      "date",
+      "title",
+      "hall"
+    ],
+    "hall_source_type": "organizer",
+    "hall_source_url": "https://aiba.cloud/nenkan2026-06-02.pdf",
+    "hall_source_verified": true,
+    "price_source_type": "organizer",
+    "price_source_url": "https://aiba.cloud/nenkan2026-06-02.pdf",
+    "price_source_verified": true,
+    "detail_price_confirmed": true,
+    "source_note": "愛知県吹奏楽連盟の大会案内で西尾張支部・中学生の部の両日の日程を確認。連盟の年間行事日程で大ホールと前売・当日500円を確認。開演時刻は未確認。"
+  },
+  {
+    "id": "manual-20261225-nishiowari-ensemble-middle",
+    "date": "2026-12-25",
+    "title": "令和8年度 愛知県アンサンブルコンテスト 西尾張地区大会（中学生の部）",
+    "hall": "大ホール",
+    "venues": [
+      "大ホール"
+    ],
+    "time": "",
+    "price": "500円",
+    "source_type": "organizer",
+    "source_url": "https://aiba.cloud/contest-aichi.html",
+    "source_verified": true,
+    "event_specific": true,
+    "verified_fields": [
+      "date",
+      "title",
+      "hall"
+    ],
+    "hall_source_type": "organizer",
+    "hall_source_url": "https://aiba.cloud/nenkan2026-06-02.pdf",
+    "hall_source_verified": true,
+    "price_source_type": "organizer",
+    "price_source_url": "https://aiba.cloud/nenkan2026-06-02.pdf",
+    "price_source_verified": true,
+    "detail_price_confirmed": true,
+    "source_note": "愛知県吹奏楽連盟の大会案内で西尾張支部・中学生の部の両日の日程を確認。連盟の年間行事日程で大ホールと前売・当日500円を確認。開演時刻は未確認。"
   }
 ]

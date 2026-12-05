@@ -20,8 +20,10 @@ assert.equal(verified.events.filter(x=>x.date.startsWith('2026-11')).length,30);
 assert.ok(verified.events.every(x=>!Object.hasOwn(x,'price')));
 assert.equal(after.length,mergedManual.length + 58 - 10);
 assert.equal(after.filter(x=>x.source_confirmed===true).length,58);
-// Added events are one record per date; two February performances share one card.
-assert.equal(originalManual.length,8);
+// The live manual list grows and archives over time. Validate IDs without freezing
+// the total; the event-specific assertions below still enforce overlay behavior.
+assert.ok(originalManual.every(e=>typeof e.id==='string'&&e.id.length>0));
+assert.equal(new Set(originalManual.map(e=>e.id)).size,originalManual.length);
 const tokunaga = after.filter(e=>e.date==='2027-06-06'&&e.hall==='大ホール'&&e.title==='徳永英明 コンサートツアー2027');
 assert.equal(tokunaga.length,1);
 assert.equal(tokunaga[0].time,'開場15:15／開演16:00');
