@@ -23,6 +23,17 @@ assert.equal(all.filter(x=>/^schedule-(12|01)-/.test(x.id||'')).length,45);
 assert.equal(all.filter(x=>x.source_confirmed===true).length,58+45);
 assert.equal(all.reviewWarnings.length,0,'approved events must not display spurious warnings');
 assert.equal(all.filter(x=>x.date==='2026-12-13'&&x.hall==='大ホール').length,1);
+const highSchool=all.filter(x=>x.date==='2026-12-20'&&x.hall==='大ホール');
+assert.equal(highSchool.length,1,'the division must not add a second event');
+assert.equal(highSchool[0].id,'schedule-12-19');
+assert.equal(highSchool[0].title,"令和8年度　愛知県アンサンブルコンテスト西尾張地区大会（高等学校の部）");
+const highSchoolOriginal=future.events.find(x=>x.id==='schedule-12-19');
+assert.equal(highSchool[0].schedule_title,highSchoolOriginal.title);
+assert.equal(highSchool[0].time,highSchoolOriginal.time);
+assert.equal(highSchool[0].source_url,highSchoolOriginal.source_url);
+assert.equal(highSchool[0].field_sources.title.source_url,'https://aiba.cloud/contest-aichi.html');
+assert.equal(highSchool[0].field_sources.title.verified,true);
+assert.equal(ctx.window.mergeFutureForumSchedule(all,future).find(x=>x.id==='schedule-12-19').title,highSchool[0].title);
 const chorus=all.find(x=>x.id==='schedule-12-10');
 assert.equal(chorus.title,'劇団四季「コーラスライン」');
 // Daily data may add an officially verified doors time after the schedule is
