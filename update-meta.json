@@ -1,10 +1,10 @@
 {
   "status": "ok",
-  "updated_at": "2026-12-07T03:31:42+00:00",
-  "updated_at_jst": "2026/12/07 12:32",
-  "last_successful_source_at": "2026-12-07T03:31:42+00:00",
-  "last_successful_forum_at": "2026-12-07T03:31:42+00:00",
-  "last_successful_park_at": "2026-12-07T03:31:42+00:00",
+  "updated_at": "2026-12-08T07:44:18+00:00",
+  "updated_at_jst": "2026/12/08 16:45",
+  "last_successful_source_at": "2026-12-08T07:44:18+00:00",
+  "last_successful_forum_at": "2026-12-08T07:44:18+00:00",
+  "last_successful_park_at": "2026-12-08T07:44:18+00:00",
   "event_count": 79,
   "schedule_replaced": false,
   "guide_review_candidates": [],
@@ -50,7 +50,7 @@
     "確認済み催事予定表は変更なし: 2026-10, 2026-11",
     "確認済み催事予定表は変更なし: 2026-12, 2027-01",
     "文化の丘公園（市公式） 0件 / カレンダー13ページ確認",
-    "文化の丘公園（観光協会） 0件 / 0ページ確認",
+    "文化の丘公園（観光協会） 0件 / 3ページ確認",
     "JR東海公式検索: 稲沢駅スタート該当なし（既存JRデータ維持）"
   ],
   "resolved_urls": {
