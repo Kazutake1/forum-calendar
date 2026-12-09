@@ -209,5 +209,29 @@
     "price_source_verified": true,
     "detail_price_confirmed": true,
     "source_note": "愛知県吹奏楽連盟の大会案内で西尾張支部・中学生の部の両日の日程を確認。連盟の年間行事日程で大ホールと前売・当日500円を確認。開演時刻は未確認。"
+  },
+  {
+    "id": "manual-20270307-luce-piano-competition",
+    "date": "2027-03-07",
+    "title": "第7回LUCEピアノコンクール",
+    "hall": "中ホール",
+    "venues": [
+      "中ホール"
+    ],
+    "time": "10:00〜16:00",
+    "price": "無料",
+    "source_type": "organizer",
+    "source_url": "https://pianoschool-luce.com/news/2869",
+    "source_verified": true,
+    "event_specific": true,
+    "verified_fields": [
+      "date",
+      "title",
+      "hall",
+      "time",
+      "price"
+    ],
+    "detail_price_confirmed": true,
+    "source_note": "主催者の開催概要で日程・会場・開催時間と、一般の入場が無料であることを確認。"
   }
 ]
