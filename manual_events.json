@@ -162,7 +162,7 @@
     "venues": [
       "大ホール"
     ],
-    "time": "",
+    "time": "開演09:45／終演15:30",
     "price": "500円",
     "source_type": "organizer",
     "source_url": "https://aiba.cloud/contest-aichi.html",
@@ -171,7 +171,8 @@
     "verified_fields": [
       "date",
       "title",
-      "hall"
+      "hall",
+      "time"
     ],
     "hall_source_type": "organizer",
     "hall_source_url": "https://aiba.cloud/nenkan2026-06-02.pdf",
@@ -180,7 +181,10 @@
     "price_source_url": "https://aiba.cloud/nenkan2026-06-02.pdf",
     "price_source_verified": true,
     "detail_price_confirmed": true,
-    "source_note": "愛知県吹奏楽連盟の大会案内で西尾張支部・中学生の部の両日の日程を確認。連盟の年間行事日程で大ホールと前売・当日500円を確認。開演時刻は未確認。"
+    "time_source_type": "organizer",
+    "time_source_url": "https://aiba.cloud/wowari-e-j2026.html",
+    "time_source_verified": true,
+    "source_note": "愛知県吹奏楽連盟の大会案内で西尾張支部・中学生の部の両日の日程を確認。連盟の年間行事日程で大ホールと前売・当日500円を確認。連盟の大会プログラムで開演・終演時刻を確認。"
   },
   {
     "id": "manual-20261225-nishiowari-ensemble-middle",
@@ -190,7 +194,7 @@
     "venues": [
       "大ホール"
     ],
-    "time": "",
+    "time": "開演09:45／終演15:00",
     "price": "500円",
     "source_type": "organizer",
     "source_url": "https://aiba.cloud/contest-aichi.html",
@@ -199,7 +203,8 @@
     "verified_fields": [
       "date",
       "title",
-      "hall"
+      "hall",
+      "time"
     ],
     "hall_source_type": "organizer",
     "hall_source_url": "https://aiba.cloud/nenkan2026-06-02.pdf",
@@ -208,7 +213,10 @@
     "price_source_url": "https://aiba.cloud/nenkan2026-06-02.pdf",
     "price_source_verified": true,
     "detail_price_confirmed": true,
-    "source_note": "愛知県吹奏楽連盟の大会案内で西尾張支部・中学生の部の両日の日程を確認。連盟の年間行事日程で大ホールと前売・当日500円を確認。開演時刻は未確認。"
+    "time_source_type": "organizer",
+    "time_source_url": "https://aiba.cloud/wowari-e-j2026.html",
+    "time_source_verified": true,
+    "source_note": "愛知県吹奏楽連盟の大会案内で西尾張支部・中学生の部の両日の日程を確認。連盟の年間行事日程で大ホールと前売・当日500円を確認。連盟の大会プログラムで開演・終演時刻を確認。"
   },
   {
     "id": "manual-20270307-luce-piano-competition",
