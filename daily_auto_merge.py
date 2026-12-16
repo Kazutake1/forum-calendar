@@ -34,6 +34,35 @@ class UnsafeToPublish(RuntimeError):
     pass
 
 
+# Use fixed operation names: paths, query values and GitHub response text
+# may contain information that should not appear in public workflow logs.
+_API_OPERATIONS = (
+    ("GET", r"git/ref/heads/main", "read main ref"),
+    ("GET", r"pulls", "list pull requests"),
+    ("GET", r"pulls/[0-9]+", "read pull request"),
+    ("GET", r"pulls/[0-9]+/files", "list pull request files"),
+    ("GET", r"contents/(?:events\.json|update-meta\.json)", "read event data"),
+    ("GET", r"actions/workflows/test-integrity\.yml/runs", "read required CI runs"),
+    ("GET", r"git/commits/[0-9a-f]{40}", "read merge commit"),
+    ("GET", r"actions/runs", "read Pages runs"),
+    ("PATCH", r"pulls/[0-9]+", "close stale pull request"),
+    ("PUT", r"pulls/[0-9]+/merge", "merge tested pull request"),
+)
+_GH_HTTP_CODE = re.compile(r"^gh: [^\r\n]*\(HTTP ([1-5][0-9]{2})\)[ \t]*$", re.MULTILINE)
+
+
+def api_failure_context(endpoint, method, stderr):
+    path = endpoint.partition("?")[0].removeprefix(f"repos/{REPO}/")
+    operation = next(
+        (label for verb, pattern, label in _API_OPERATIONS
+         if (method or "GET") == verb and re.fullmatch(pattern, path)),
+        "unclassified operation",
+    )
+    status_codes = set(_GH_HTTP_CODE.findall(stderr or ""))
+    status = f"HTTP {status_codes.pop()}" if len(status_codes) == 1 else "HTTP status unavailable"
+    return f"{operation}; {status}"
+
+
 def api(endpoint, *, read_actions=False, method=None, fields=()):
     env = dict(os.environ)
     if read_actions:
@@ -46,7 +75,8 @@ def api(endpoint, *, read_actions=False, method=None, fields=()):
     result = subprocess.run(cmd, env=env, text=True, capture_output=True,
                             check=False, timeout=40)
     if result.returncode:
-        raise UnsafeToPublish("GitHub API request failed; no automatic publication")
+        context = api_failure_context(endpoint, method, result.stderr)
+        raise UnsafeToPublish(f"GitHub API request failed ({context}); no automatic publication")
     try:
         return json.loads(result.stdout)
     except (ValueError, TypeError) as exc:
