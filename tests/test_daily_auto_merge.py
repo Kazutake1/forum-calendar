@@ -9,11 +9,43 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
+from subprocess import CompletedProcess
 import tempfile
 import unittest
 from unittest.mock import patch
 
 import daily_auto_merge as mod
+
+
+class ApiFailureDiagnosticsTests(unittest.TestCase):
+    def test_logs_fixed_read_operation_and_http_code_without_sensitive_text(self):
+        endpoint = f"repos/{mod.REPO}/actions/workflows/test-integrity.yml/runs?secret=QUERY"
+        result = CompletedProcess([], 1, stdout="PRIVATE BODY", stderr="gh: PRIVATE DETAIL (HTTP 403)\n")
+        with patch.dict(os.environ, {"GH_TOKEN": "PRIVATE TOKEN", "GH_CI_READ_TOKEN": "CI TOKEN"}):
+            with patch.object(mod.subprocess, "run", return_value=result) as run:
+                with self.assertRaises(mod.UnsafeToPublish) as raised:
+                    mod.api(endpoint, read_actions=True)
+        self.assertEqual(
+            str(raised.exception),
+            "GitHub API request failed (read required CI runs; HTTP 403); no automatic publication",
+        )
+        run.assert_called_once()
+        self.assertEqual(run.call_args.kwargs["env"]["GH_TOKEN"], "CI TOKEN")
+
+    def test_missing_or_conflicting_http_status_logs_no_raw_error(self):
+        endpoint = f"repos/{mod.REPO}/pulls/123/merge"
+        for stderr in ("PRIVATE DETAIL", "gh: private (HTTP 403)\ngh: private (HTTP 500)"):
+            with self.subTest(stderr=stderr):
+                self.assertEqual(
+                    mod.api_failure_context(endpoint, "PUT", stderr),
+                    "merge tested pull request; HTTP status unavailable",
+                )
+
+    def test_unknown_endpoint_and_method_are_not_echoed(self):
+        self.assertEqual(
+            mod.api_failure_context("PRIVATE PATH", "PRIVATE METHOD", "gh: nope (HTTP 500)"),
+            "unclassified operation; HTTP 500",
+        )
 
 
 class DailyAutoMergePolicyTests(unittest.TestCase):
