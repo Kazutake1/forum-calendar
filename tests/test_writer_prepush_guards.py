@@ -138,7 +138,7 @@ class ScheduledWriterPrepushTests(unittest.TestCase):
     def test_writer_schedule_and_concurrency_remain_intact(self):
         auto = workflow("update-events.yml")
         monthly = workflow("monthly-manual-events.yml")
-        self.assertIn("cron: '30 5 * * *'", auto)
+        self.assertIn("cron: '17 15 * * *'", auto)
         self.assertIn("cron: '10 1 1 * *'", monthly)
         for source in (auto, monthly):
             self.assertIn("group: forum-calendar-main-write", source)
