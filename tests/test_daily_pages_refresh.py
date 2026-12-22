@@ -31,7 +31,7 @@ def shell_step(source, name):
 class DailyAppPrTests(unittest.TestCase):
     def test_daily_writer_is_auto_ci_gated_with_no_main_push_or_pages_rebuild(self):
         source = DAILY.read_text(encoding="utf-8")
-        self.assertIn("cron: '30 5 * * *'", source)
+        self.assertIn("cron: '17 15 * * *'", source)
         self.assertIn("workflow_dispatch:", source)
         self.assertIn("if: github.ref == 'refs/heads/main'", source)
         self.assertIn("group: forum-calendar-main-write", source)
