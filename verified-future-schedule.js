@@ -125,6 +125,49 @@
     warnings.push(event.id);
     return updated;
   };
+  // Add verified details only to the exact, unchanged source rows.
+  // Keep the pinned PDF data and never overwrite newer or conflicting times.
+  const supplements=Object.freeze({
+    'schedule-01-13':{
+      date:'2027-01-23',hall:'大ホール',
+      title:'恐竜ラボ！ギガ・ミッションfrom DINO-A-LIVE',
+      originalTime:'①10:30- ②13:30- ③16:30-',
+      time:'①開場9:45／開演10:30／終演目安11:30　②開場12:45／開演13:30／終演目安14:30　③開場15:45／開演16:30／終演目安17:30',
+      source_type:'event_official',url:'https://www.ctv.co.jp/kyoryulabo/venue/inazawa/',
+      note:'公演公式サイトで各公演の開場は45分前（予定）、公演時間は約60分と確認。終演は目安。',
+      performance_count:3
+    },
+    'schedule-01-18':{
+      date:'2027-01-30',hall:'小ホール',title:'防災講演会いなざわ',
+      originalTime:'10:00-11:30',
+      time:'受付開始9:30／開始10:00／終了11:30',
+      source_type:'city_official',url:'https://www.city.inazawa.aichi.jp/0000002973.html',
+      lecturer:'向井利明氏（名古屋地方気象台）',
+      note:'稲沢市公式案内で受付開始時刻・講師を確認。'
+    }
+  });
+  const applyConfirmedSupplement=event=>{
+    const detail=supplements[event.id];
+    if(!detail || event.date!==detail.date || event.hall!==detail.hall ||
+       event.title!==detail.title || event.time!==detail.originalTime ||
+       event.source_type!=='city_schedule' || event.source_url!==SOURCE ||
+       event.detail_review || SOURCES.sourceRank(event,'time')>2) return event;
+    const cityProof={...event,source_verified:true,verified_fields:['date','hall','title','time']};
+    const evidence={source_type:detail.source_type,source_url:detail.url,
+      verified:true,event_specific:true};
+    return {...event,time:detail.time,source_type:detail.source_type,
+      source_url:detail.url,official_url:detail.url,source_verified:true,
+      event_specific:true,verified_fields:['date','title','hall','time'],
+      schedule_source_url:SOURCE,schedule_time:event.time,
+      field_sources:{...(event.field_sources||{}),
+        date:SOURCES.fieldEvidence(cityProof,'date'),
+        hall:SOURCES.fieldEvidence(cityProof,'hall'),
+        title:SOURCES.fieldEvidence(cityProof,'title'),time:evidence},
+      source_note:detail.note,
+      ...(detail.performance_count?{performance_count:detail.performance_count}:{}),
+      ...(detail.lecturer?{lecturer:detail.lecturer,lecturer_source_url:detail.url}:{})
+    };
+  };
   function merge(existing,data) {
     if(!Array.isArray(existing))throw new Error('既存イベントを確認できません');
     const verified=validate(data).map(e=>({...e}));
@@ -159,7 +202,10 @@
         matches=untouched.map((e,i)=>({e,i})).filter(({e})=>
           e.date===event.date && e.hall===event.hall &&
           normalized(e.title)===normalized(event.title) &&
-          sameStart(e.time,event.time));
+          (sameStart(e.time,event.time) ||
+            (event.id==='schedule-01-13' && event.time===supplements[event.id].originalTime &&
+             SOURCES.sourceRank(e,'time')>=2 &&
+             JSON.stringify(starts(e.time))===JSON.stringify(['10:30','13:30','16:30']))));
       }
       if(matches.length>1 || (map && matches.length!==1)){
         conflict(event,matches[0]?.e,'確認済み催事予定表と既存公演の同一性を一意に確認できません。');
@@ -228,7 +274,7 @@
         conflict(event,nearby[0],'同日・同会場・同時刻の別名催事を確認してください。');
       accepted.push(event);
     }
-    const combined=untouched.concat(accepted.map(event=>applyContestCorrection(event,warnings)));
+    const combined=untouched.concat(accepted.map(event=>applyConfirmedSupplement(applyContestCorrection(event,warnings))));
     const oldWarnings=Array.isArray(existing.reviewWarnings)?existing.reviewWarnings:[];
     Object.defineProperty(combined,'reviewWarnings',{value:[...new Set([...oldWarnings,...warnings])]});
     return combined;
