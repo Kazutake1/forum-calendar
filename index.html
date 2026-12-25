@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Keep the inline script hash in sync; CI verifies the exact script bytes. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WUGcREmyJUBf8FzMYg/C7gURLLpbARI6kgAa/7eRRsI='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ztreT8TvxxEfw2gQbpjYmLIA5UyWVw6KL5GHzPJEND0='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -182,7 +182,7 @@ function googleUrl(e){
   return `https://www.google.com/search?q=${q}`;
 }
 function detailHallRank(e){const vs=venuesOf(e);return vs.includes('大ホール')?0:vs.includes('中ホール')?1:vs.includes('小ホール')?2:3}
-function detailsHTML(es){return es.length?es.slice().sort((a,b)=>detailHallRank(a)-detailHallRank(b)).map(e=>{const li=linkInfo(e),vs=venuesOf(e),hasHall=vs.some(v=>['大ホール','中ホール','小ホール'].includes(v));return `<div class="item"><div class="title">${esc(e.title)}</div><div class="meta">${badges(e)}${e.time?`<br>時間：${esc(e.time)}`:''}${e.detail_price_confirmed===true&&e.price?`<br>料金：${esc(e.price)}`:''}${e.detail_review?.status==='要確認'?`<br><strong>要確認</strong>：${esc(e.detail_review.note||'公式資料との食い違いがあります。')}${e.detail_review.conflicting_source_url&&safeHref(e.detail_review.conflicting_source_url)!=='#'?` <a href="${esc(safeHref(e.detail_review.conflicting_source_url))}" target="_blank" rel="noopener">異なる記載の出典</a>`:''}`:''}</div><div class="actions">${safeHref(li.url)!=='#'?`<a class="linkBtn" href="${esc(safeHref(li.url))}" target="_blank" rel="noopener">${esc(li.label)}</a>`:''}<a class="linkBtn" href="${esc(safeHref(googleUrl(e)))}" target="_blank" rel="noopener">Googleで検索</a>${e.ticket_info_url&&safeHref(e.ticket_info_url)!=='#'?`<a class="linkBtn" href="${esc(safeHref(e.ticket_info_url))}" target="_blank" rel="noopener">チケット情報</a>`:''}</div></div>`}).join(''):'<div class="meta">該当する公開イベントはありません。</div>'}
+function detailsHTML(es){return es.length?es.slice().sort((a,b)=>detailHallRank(a)-detailHallRank(b)).map(e=>{const li=linkInfo(e),vs=venuesOf(e),hasHall=vs.some(v=>['大ホール','中ホール','小ホール'].includes(v));return `<div class="item"><div class="title">${esc(e.title)}</div><div class="meta">${badges(e)}${e.time?`<br>時間：${esc(e.time)}`:''}${e.lecturer?`<br>講師：${esc(e.lecturer)}`:''}${e.detail_price_confirmed===true&&e.price?`<br>料金：${esc(e.price)}`:''}${e.detail_review?.status==='要確認'?`<br><strong>要確認</strong>：${esc(e.detail_review.note||'公式資料との食い違いがあります。')}${e.detail_review.conflicting_source_url&&safeHref(e.detail_review.conflicting_source_url)!=='#'?` <a href="${esc(safeHref(e.detail_review.conflicting_source_url))}" target="_blank" rel="noopener">異なる記載の出典</a>`:''}`:''}</div><div class="actions">${safeHref(li.url)!=='#'?`<a class="linkBtn" href="${esc(safeHref(li.url))}" target="_blank" rel="noopener">${esc(li.label)}</a>`:''}<a class="linkBtn" href="${esc(safeHref(googleUrl(e)))}" target="_blank" rel="noopener">Googleで検索</a>${e.ticket_info_url&&safeHref(e.ticket_info_url)!=='#'?`<a class="linkBtn" href="${esc(safeHref(e.ticket_info_url))}" target="_blank" rel="noopener">チケット情報</a>`:''}</div></div>`}).join(''):'<div class="meta">該当する公開イベントはありません。</div>'}
 function showDate(k){selected=k;const es=eventsForDate(k);dt.textContent=dateJP(k);hint.textContent=`${es.length}件`;det.innerHTML=detailsHTML(es);renderCalendar()}
 function renderCalendar(){const y=view.getFullYear(),m=view.getMonth();ml.textContent=`${y}年 ${m+1}月`;cal.innerHTML=['日','月','火','水','木','金','土'].map((x,i)=>`<div class="dow${i===0?' sunday':i===6?' saturday':''}">${x}</div>`).join('');const grouped=groupEventsByDate(selectVisibleEvents(EVENTS,filter,query));const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();for(let i=0;i<first;i++){const x=document.createElement('div');x.className='day blank';cal.appendChild(x)}for(let d=1;d<=days;d++){const k=key(y,m,d),es=grouped.get(k)||[],b=document.createElement('button'),weekday=new Date(y,m,d).getDay();b.type='button';b.className='day';if(weekday===0)b.classList.add('sunday');else if(weekday===6)b.classList.add('saturday');if(isJapaneseHoliday(y,m,d))b.classList.add('holiday');const n=new Date();if(n.getFullYear()===y&&n.getMonth()===m&&n.getDate()===d)b.classList.add('today');if(selected===k)b.classList.add('selected');b.innerHTML=`<div class="num">${d}</div>`+es.slice(0,3).map(e=>`<div class="ev ${cls(primaryVenue(e))}">${esc(e.title)}</div>`).join('')+(es.length>3?`<div class="ev">+${es.length-3}件</div>`:'');b.onclick=()=>showDate(k);cal.appendChild(b)}}
 function renderList(){const es=selectVisibleEvents(EVENTS,filter,query).sort((a,b)=>a.date.localeCompare(b.date)||String(a.time ?? '').localeCompare(String(b.time ?? '')));$('#resultCount').textContent=`${es.length}件`;$('#eventList').innerHTML=es.length?es.map(e=>`<div class="eventCard"><button type="button" data-date="${esc(e.date)}"><div class="dateLine">${dateJP(e.date)}${e.time?' ・ '+esc(e.time):''}</div><div class="title">${esc(e.title)}</div><div class="meta">${badges(e)}</div></button></div>`).join(''):'<div class="eventCard"><div class="meta">条件に一致するイベントはありません。</div></div>';$$('#eventList button[data-date]').forEach(b=>b.onclick=()=>{const p=b.dataset.date.split('-').map(Number);view=new Date(p[0],p[1]-1,1);switchTab('calendar');showDate(b.dataset.date);if(!(window.matchMedia&&window.matchMedia('(min-width:900px) and (orientation:landscape)').matches))setTimeout(()=>document.querySelector('.detail').scrollIntoView({behavior:'smooth',block:'start'}),50)})}
@@ -1203,6 +1203,49 @@ const withForumDeadline=async(task,timeoutMs=6000)=>{
     warnings.push(event.id);
     return updated;
   };
+  // Add verified details only to the exact, unchanged source rows.
+  // Keep the pinned PDF data and never overwrite newer or conflicting times.
+  const supplements=Object.freeze({
+    'schedule-01-13':{
+      date:'2027-01-23',hall:'大ホール',
+      title:'恐竜ラボ！ギガ・ミッションfrom DINO-A-LIVE',
+      originalTime:'①10:30- ②13:30- ③16:30-',
+      time:'①開場9:45／開演10:30／終演目安11:30　②開場12:45／開演13:30／終演目安14:30　③開場15:45／開演16:30／終演目安17:30',
+      source_type:'event_official',url:'https://www.ctv.co.jp/kyoryulabo/venue/inazawa/',
+      note:'公演公式サイトで各公演の開場は45分前（予定）、公演時間は約60分と確認。終演は目安。',
+      performance_count:3
+    },
+    'schedule-01-18':{
+      date:'2027-01-30',hall:'小ホール',title:'防災講演会いなざわ',
+      originalTime:'10:00-11:30',
+      time:'受付開始9:30／開始10:00／終了11:30',
+      source_type:'city_official',url:'https://www.city.inazawa.aichi.jp/0000002973.html',
+      lecturer:'向井利明氏（名古屋地方気象台）',
+      note:'稲沢市公式案内で受付開始時刻・講師を確認。'
+    }
+  });
+  const applyConfirmedSupplement=event=>{
+    const detail=supplements[event.id];
+    if(!detail || event.date!==detail.date || event.hall!==detail.hall ||
+       event.title!==detail.title || event.time!==detail.originalTime ||
+       event.source_type!=='city_schedule' || event.source_url!==SOURCE ||
+       event.detail_review || SOURCES.sourceRank(event,'time')>2) return event;
+    const cityProof={...event,source_verified:true,verified_fields:['date','hall','title','time']};
+    const evidence={source_type:detail.source_type,source_url:detail.url,
+      verified:true,event_specific:true};
+    return {...event,time:detail.time,source_type:detail.source_type,
+      source_url:detail.url,official_url:detail.url,source_verified:true,
+      event_specific:true,verified_fields:['date','title','hall','time'],
+      schedule_source_url:SOURCE,schedule_time:event.time,
+      field_sources:{...(event.field_sources||{}),
+        date:SOURCES.fieldEvidence(cityProof,'date'),
+        hall:SOURCES.fieldEvidence(cityProof,'hall'),
+        title:SOURCES.fieldEvidence(cityProof,'title'),time:evidence},
+      source_note:detail.note,
+      ...(detail.performance_count?{performance_count:detail.performance_count}:{}),
+      ...(detail.lecturer?{lecturer:detail.lecturer,lecturer_source_url:detail.url}:{})
+    };
+  };
   function merge(existing,data) {
     if(!Array.isArray(existing))throw new Error('既存イベントを確認できません');
     const verified=validate(data).map(e=>({...e}));
@@ -1237,7 +1280,10 @@ const withForumDeadline=async(task,timeoutMs=6000)=>{
         matches=untouched.map((e,i)=>({e,i})).filter(({e})=>
           e.date===event.date && e.hall===event.hall &&
           normalized(e.title)===normalized(event.title) &&
-          sameStart(e.time,event.time));
+          (sameStart(e.time,event.time) ||
+            (event.id==='schedule-01-13' && event.time===supplements[event.id].originalTime &&
+             SOURCES.sourceRank(e,'time')>=2 &&
+             JSON.stringify(starts(e.time))===JSON.stringify(['10:30','13:30','16:30']))));
       }
       if(matches.length>1 || (map && matches.length!==1)){
         conflict(event,matches[0]?.e,'確認済み催事予定表と既存公演の同一性を一意に確認できません。');
@@ -1306,7 +1352,7 @@ const withForumDeadline=async(task,timeoutMs=6000)=>{
         conflict(event,nearby[0],'同日・同会場・同時刻の別名催事を確認してください。');
       accepted.push(event);
     }
-    const combined=untouched.concat(accepted.map(event=>applyContestCorrection(event,warnings)));
+    const combined=untouched.concat(accepted.map(event=>applyConfirmedSupplement(applyContestCorrection(event,warnings))));
     const oldWarnings=Array.isArray(existing.reviewWarnings)?existing.reviewWarnings:[];
     Object.defineProperty(combined,'reviewWarnings',{value:[...new Set([...oldWarnings,...warnings])]});
     return combined;
