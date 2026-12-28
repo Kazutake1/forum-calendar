@@ -14,6 +14,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check shared credential gate before tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 2 --max-time 45 https://raw.githubusercontent.com/Kazutake1/app-development-rules/dc48de461cecbf317e030ffe9827295532c2ee5e/tools/check_secrets.py --output "$RUNNER_TEMP/check_secrets.py"
+          printf "%s  %s\n" da13d436a04deacab1188787587936e33332cd9d39c5591197815a923a67f877 "$RUNNER_TEMP/check_secrets.py" | sha256sum --check --status
+          python3 "$RUNNER_TEMP/check_secrets.py" --tree HEAD
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
@@ -90,6 +97,11 @@ jobs:
         with:
           source: .
           destination: ./_site
+      - name: Check shared credential gate on publication artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$RUNNER_TEMP/check_secrets.py" --artifact _site
       - name: Verify actual generated Pages payload (fail closed)
         shell: bash
         run: |
