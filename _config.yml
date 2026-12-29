@@ -22,3 +22,4 @@ exclude:
   - "reports/"
   - "tests/"
   - "*.py"
+  - "AGENTS.md"
